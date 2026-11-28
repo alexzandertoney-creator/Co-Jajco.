@@ -48,7 +48,7 @@
       </g>
     </svg>
 
-    <a class="profile-chip" href="#profile" aria-label="Your profile">
+    <a class="profile-chip" href="/profile" aria-label="Your profile">
       <span class="avatar" data-avatar>·</span>
       <span class="chip-text"><strong data-display-name>Profile</strong><span>View profile</span></span>
     </a>
@@ -519,7 +519,7 @@
 
       <details class="panel prompt-generator">
         <summary>Get a new story from an AI chat</summary>
-        <p class="meta">Pick a level and topic, then copy the prompt into ChatGPT or Claude. Paste the reply in the box above and it opens by itself.</p>
+        <p class="meta">Pick a level and topic, then copy the prompt into any AI chat. Paste the reply in the box above and it opens by itself.</p>
         <div class="field-grid">
           <label>Level
             <select id="promptLevel">
@@ -545,8 +545,7 @@
           </label>
         </div>
         <div class="actions">
-          <button id="copyToChatGPT" type="button">Copy prompt &amp; open ChatGPT</button>
-          <button id="copyToClaude" type="button" class="ghost">Copy &amp; open Claude</button>
+          <button id="copyStoryPrompt" type="button">Copy prompt</button>
           <button id="generateFromTextBtn" type="button" class="ghost">Have AI translate my pasted text</button>
         </div>
         <details class="prompt-preview">
