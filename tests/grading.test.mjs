@@ -39,3 +39,14 @@ assert.equal(streak({ [key(1)]: 2, [key(2)]: 2 }), 2); // not studied yet today:
 assert.equal(streak({ [key(2)]: 2 }), 0);            // missed yesterday: broken
 assert.equal(bestStreak(act), 4);                    // days 5–8
 console.log('streak ok');
+
+// Decks saved with sides swapped (Polish on the question side) are spotted by their accents.
+import { looksReversed } from '../public/js/utils.js';
+const pl = [['cat', 'kot'], ['spoon', 'łyżka'], ['match', 'zapałka'], ['kitchen', 'kuchnia'], ['fridge', 'lodówka'], ['pot', 'garnek'], ['plate', 'talerz'], ['oven', 'piekarnik'], ['bread', 'chleb'], ['water', 'woda'], ['honey', 'miód']];
+const deck = (pairs, learningLang = 'pl') => ({ learningLang, cards: pairs.map(([question, answer]) => ({ question, answer })) });
+assert.equal(looksReversed(deck(pl)), false);                              // English → Polish: right way round
+assert.equal(looksReversed(deck(pl.map(([q, a]) => [a, q]))), true);       // Polish on the front: reversed
+assert.equal(looksReversed(deck(pl.slice(0, 2).map(([q, a]) => [a, q]))), false); // too few cards to be sure
+assert.equal(looksReversed(deck(pl.map(([q, a]) => [a, q]), 'en')), false); // Polish speaker learning English
+assert.equal(looksReversed(deck(pl.map(([q, a]) => [`Correct this: ${a}`, a]))), false); // both sides Polish
+console.log('reversed decks ok');

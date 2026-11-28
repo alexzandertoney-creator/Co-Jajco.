@@ -538,21 +538,31 @@ function setupDeckEditorListeners() {
     const deckName = `${topic} (${level})`;
 
 
+    // Adds to the deck that's open; makes a new deck only from "All my words" or with no deck.
+    const open = DataManager.getDeck(currentDeckIndex);
+    const intoDeck = open && open.id !== 'master-vocab' ? open : null;
+
     (async () => {
-      const deck = await deckEditor.importDeckFromJson(
+      const result = await deckEditor.importDeckFromJson(
         jsonText,
         DataManager.currentUser.learningLang,
         DataManager.currentUser.nativeLang,
-        deckName
+        deckName,
+        intoDeck
       );
 
-      if (!deck) {
-        return toast('Invalid deck JSON. Make sure the AI returns an array of cards with question and answer fields.', 'error');
+      if (!result) {
+        return toast(intoDeck
+          ? 'Couldn’t add those cards. Check the AI returned a list of cards with question and answer, then try again.'
+          : 'Invalid deck JSON. Make sure the AI returns an array of cards with question and answer fields.', 'error');
       }
 
+      const { deck, added, created } = result;
       refreshDecks(deck.id);
       UI.deckImportJson.value = '';
-      toast(`Imported “${deck.name}” with ${deck.cards?.length ?? 0} cards.`, 'success');
+      toast(created
+        ? `Imported “${deck.name}” with ${added} cards.`
+        : `Added ${added} card${added === 1 ? '' : 's'} to “${deck.name}”${added ? '' : ' (it already had them all)'}.`, 'success');
     })();
   });
 }

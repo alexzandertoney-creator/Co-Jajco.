@@ -158,3 +158,19 @@ export function scheduleCard(card, correct, now = Date.now()) {
 // Never-studied cards are "new", not due; the review queue mixes in a few per day.
 export const isDue = (card, now = Date.now()) => !!card.srs && card.srs.due <= now;
 export const isNew = (card) => !card.srs;
+
+// Every pair the app supports has English on one side, and Polish, Spanish, French and
+// Italian all use accented letters. So the side with the accents is the language being
+// learned. Cards store question = meaning (native), answer = word being learned, so a deck
+// whose accents sit mostly on the wrong side was saved with its sides swapped.
+// ponytail: accent count, not a language detector; deck-level so unaccented words ride along.
+const ACCENTED = /[ąćęłńóśźżáéíóúñüàèìòùâêîôûçëïœ]/i;
+export function looksReversed(deck) {
+  let q = 0, a = 0;
+  for (const c of deck?.cards || []) {
+    if (ACCENTED.test(c.question)) q++;
+    if (ACCENTED.test(c.answer)) a++;
+  }
+  const [right, wrong] = deck?.learningLang === 'en' ? [q, a] : [a, q];
+  return wrong >= 2 && wrong >= 3 * right;
+}

@@ -1,6 +1,7 @@
 // ============ DATA MANAGEMENT ============
 
-import { buildMasterVocab, scheduleCard } from './utils.js';
+import { buildMasterVocab, scheduleCard, looksReversed } from './utils.js';
+import { langName } from './constants.js';
 
 // Global state
 export let decks = [];
@@ -88,7 +89,7 @@ export async function loadDecks() {
     }
 
     decks = await res.json();
-    console.log('Loaded decks from server:', decks);
+    await fixReversedDecks(decks);
     updateFilteredDecks();
   } catch (error) {
     console.error('Failed to load decks:', error);
@@ -103,6 +104,31 @@ async function syncDecksToServer() {
   // This is called after each modification
   // Decks are already on the server, so we just refresh local state
   await loadDecks();
+}
+
+/**
+ * Swaps back decks saved with their sides the wrong way round (see looksReversed), so every
+ * mode shows the same language first. Shared with the Review page. Returns the fixed decks.
+ */
+export async function fixReversedDecks(list) {
+  const fixed = [];
+  for (const deck of list.filter(looksReversed)) {
+    const cards = deck.cards.map((c) => ({ ...c, question: c.answer, answer: c.question }));
+    try {
+      const res = await fetch(`/api/library/decks/${deck.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('token')}` },
+        body: JSON.stringify({ cards }),
+      });
+      if (!res.ok) continue; // leave it as it is on the server; try again next load
+      deck.cards = cards;
+      fixed.push(deck);
+    } catch { /* offline: try again next load */ }
+  }
+  if (fixed.length) {
+    window.toast?.(`Turned ${fixed.length === 1 ? `“${fixed[0].name}”` : `${fixed.length} decks`} the right way round, so ${langName(fixed[0].learningLang)} is always on the same side.`, 'info');
+  }
+  return fixed;
 }
 
 /**

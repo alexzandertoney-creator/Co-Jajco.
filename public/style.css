@@ -181,12 +181,13 @@ button:hover { background: var(--pine-hover); border-color: var(--pine-hover); }
 button:active { transform: scale(.97); }
 button:disabled { opacity: .45; cursor: not-allowed; transform: none; }
 
-button.ghost, button.secondary {
+button.ghost, button.secondary, .button-link.ghost {
   background: transparent;
   color: var(--pine);
   border-color: var(--line-strong);
 }
-button.ghost:hover, button.secondary:hover { background: var(--birch); border-color: var(--pine); }
+.button-link.ghost { border: 1px solid var(--line-strong); }
+button.ghost:hover, button.secondary:hover, .button-link.ghost:hover { color: var(--pine); background: var(--birch); border-color: var(--pine); }
 
 button.success { background: var(--moss); border-color: var(--moss); }
 button.success:hover { background: #276a3b; border-color: #276a3b; }

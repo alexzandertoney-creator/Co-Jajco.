@@ -3,6 +3,7 @@
 import { cardList, editorQuestion, editorAnswer } from './ui.js';
 import * as DataManager from './data.js';
 import { langName } from './constants.js';
+import { looksReversed } from './utils.js';
 
 export class DeckEditor {
   constructor() {
@@ -229,7 +230,8 @@ export class DeckEditor {
 /**
    * Import deck from JSON text
    */
-  async importDeckFromJson(jsonString, learningLang, nativeLang, deckName) {
+  // Returns { deck, added, created } or null if the JSON isn't a list of cards (or saving failed).
+  async importDeckFromJson(jsonString, learningLang, nativeLang, deckName, intoDeck = null) {
     let cards;
     try {
       // AI chats often wrap JSON in ```json fences; strip them before parsing.
@@ -252,9 +254,22 @@ export class DeckEditor {
       .filter(card => card.question && card.answer);
     if (!normalizedCards.length) return null;
 
+    // AIs sometimes put the sides the wrong way round; fix that before saving.
+    if (looksReversed({ learningLang, cards: normalizedCards })) {
+      normalizedCards.forEach((c) => { [c.question, c.answer] = [c.answer, c.question]; });
+    }
     DataManager.contributeTranslations(normalizedCards.map((c) => ({ word: c.answer, translation: c.question })), learningLang, nativeLang);
+
+    // Importing while one of your decks is open adds to it (skipping cards it already has).
+    if (intoDeck) {
+      const have = new Set(intoDeck.cards.map((c) => `${c.question}\u0000${c.answer}`));
+      const added = normalizedCards.filter((c) => !have.has(`${c.question}\u0000${c.answer}`));
+      if (!(await DataManager.setDeckCards(intoDeck.id, [...intoDeck.cards, ...added]))) return null;
+      return { deck: intoDeck, added: added.length };
+    }
     // One request for the whole deck (this used to be one PUT per card, with delays).
-    return DataManager.createDeck(deckName || `AI deck ${new Date().toLocaleDateString()}`, learningLang, nativeLang, normalizedCards);
+    const deck = await DataManager.createDeck(deckName || `AI deck ${new Date().toLocaleDateString()}`, learningLang, nativeLang, normalizedCards);
+    return deck && { deck, added: normalizedCards.length, created: true };
   }
 
   /**

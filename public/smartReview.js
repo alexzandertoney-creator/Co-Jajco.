@@ -9,6 +9,7 @@ import { loadProfile, recordAnswer } from './js/profile.js';
 import { renderIdentity } from './js/home.js';
 import { mascot } from './js/art.js';
 import { showCardGrammar } from './js/grammar.js';
+import { fixReversedDecks } from './js/data.js';
 
 const NEW_PER_SESSION = 10;
 const ALL = 'all';
@@ -28,6 +29,8 @@ let queue = [];        // [{ card, deck }]
 let index = 0;
 let frontIsQuestion = true; // question = meaning, answer = word being learned
 let reviewedThisSession = 0;
+let practice = false;  // "Review again" round: answers don't move the schedule
+let seen = [];         // cards answered this round, for "Review again"
 
 const authHeaders = () => ({ Authorization: `Bearer ${localStorage.getItem('token')}` });
 
@@ -60,6 +63,7 @@ async function init() {
     const res = await fetch('/api/library/decks', { headers: authHeaders() });
     if (!res.ok) throw new Error(res.status);
     decks = (await res.json()).filter(d => d.learningLang === user.learningLang && d.nativeLang === user.nativeLang);
+    await fixReversedDecks(decks);
   } catch {
     toast('Couldn’t load your decks. Refresh to try again.', 'error');
     document.body.classList.remove('app-loading');
@@ -76,21 +80,31 @@ async function init() {
   buildQueue();
 }
 
-function buildQueue() {
+function chosenItems() {
   const chosen = deckSelect.value === ALL ? decks : decks.filter(d => String(d.id) === deckSelect.value);
-  const items = chosen.flatMap(deck => (deck.cards || []).map(card => ({ card, deck })));
-  const due = items.filter(i => isDue(i.card)).sort((a, b) => a.card.srs.due - b.card.srs.due);
-  const fresh = shuffleArray(items.filter(i => isNew(i.card))).slice(0, NEW_PER_SESSION);
-  queue = [...due, ...fresh];
-  index = 0;
-  reviewedThisSession = 0;
+  return chosen.flatMap(deck => (deck.cards || []).map(card => ({ card, deck })));
+}
 
-  $('reviewSummary').textContent = queue.length
+function buildQueue() {
+  const items = chosenItems();
+  // Shuffled every session so the order itself can't be memorised.
+  const due = shuffleArray(items.filter(i => isDue(i.card)));
+  const fresh = shuffleArray(items.filter(i => isNew(i.card))).slice(0, NEW_PER_SESSION);
+  startRound([...due, ...fresh], false, queue => (queue.length
     ? `${due.length} due for review${fresh.length ? ` · ${fresh.length} new` : ''}`
-    : 'Cards come back right before you’d forget them.';
+    : 'Cards come back right before you’d forget them.'));
+  document.body.classList.remove('app-loading');
+}
+
+function startRound(items, isPractice, summary) {
+  queue = items;
+  index = 0;
+  practice = isPractice;
+  seen = [];
+  reviewedThisSession = 0;
+  $('reviewSummary').textContent = summary(queue);
   updateBadge();
   showCard();
-  document.body.classList.remove('app-loading');
 }
 
 // ---------- Session ----------
@@ -120,11 +134,14 @@ function answer(correct) {
   if (!queue.length) return;
   const item = queue[index];
   const { card, deck } = item;
-  if (!card.stats) card.stats = { correct: 0, incorrect: 0 };
-  card.stats[correct ? 'correct' : 'incorrect']++;
-  scheduleCard(card, correct);
-  saveCard(deck, card);
+  if (!practice) {
+    if (!card.stats) card.stats = { correct: 0, incorrect: 0 };
+    card.stats[correct ? 'correct' : 'incorrect']++;
+    scheduleCard(card, correct);
+    saveCard(deck, card);
+  }
   recordAnswer();
+  if (!seen.includes(item)) seen.push(item);
   reviewedThisSession++;
 
   queue.splice(index, 1);
@@ -157,9 +174,28 @@ function renderDone() {
   }
   const actions = document.createElement('div');
   actions.className = 'actions';
+  const button = (text, ghost, onClick) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = text;
+    if (ghost) b.className = 'ghost';
+    b.addEventListener('click', onClick);
+    actions.appendChild(b);
+  };
+  const unseen = chosenItems().filter(i => isNew(i.card));
+  if (unseen.length) {
+    const n = Math.min(NEW_PER_SESSION, unseen.length);
+    button(`Learn ${n} new word${n === 1 ? '' : 's'}`, false, () =>
+      startRound(shuffleArray(unseen).slice(0, n), false, q => `${q.length} new`));
+  }
+  if (seen.length) {
+    const again = seen;
+    button('Review again', !!unseen.length, () =>
+      startRound(shuffleArray(again), true, () => 'Practice round · your schedule stays as it is'));
+  }
   const home = document.createElement('a');
   home.href = '/';
-  home.className = 'button-link';
+  home.className = unseen.length || seen.length ? 'button-link ghost' : 'button-link';
   home.textContent = 'Back to studying';
   actions.appendChild(home);
   const art = document.createElement('div');
