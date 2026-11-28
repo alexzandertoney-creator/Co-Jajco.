@@ -68,10 +68,9 @@ function build(root) {
         </div>
         <div class="panel nb-check" id="nbCheck">
           <h3>Check my Polish</h3>
-          <p class="meta">Copy a ready-made prompt, paste it into ChatGPT or Claude (free), then paste the answer back here to see your mistakes explained.</p>
+          <p class="meta">Copy a ready-made prompt, paste it into any AI chat (free), then paste the answer back here to see your mistakes explained.</p>
           <div class="nb-check-actions">
-            <button id="nbCopyGpt" type="button">Copy for ChatGPT</button>
-            <button id="nbCopyClaude" class="ghost" type="button">Copy for Claude</button>
+            <button id="nbCopy" type="button">Copy prompt</button>
           </div>
           <details class="nb-paste" id="nbPaste">
             <summary>Paste the AI’s answer</summary>
@@ -88,8 +87,7 @@ function build(root) {
   $('nbBody').addEventListener('input', () => queueSave({ body: $('nbBody').value }));
   $('nbDelete').addEventListener('click', deleteNote);
   $('nbIdeaBtn').addEventListener('click', showIdea);
-  $('nbCopyGpt').addEventListener('click', () => copyPrompt('https://chatgpt.com/'));
-  $('nbCopyClaude').addEventListener('click', () => copyPrompt('https://claude.ai/new'));
+  $('nbCopy').addEventListener('click', copyPrompt);
   $('nbShow').addEventListener('click', readAnswer);
   // Keep unsaved typing when leaving the page.
   window.addEventListener('beforeunload', () => { if (saveTimer) flushSave(); });
@@ -227,17 +225,14 @@ ${$('nbBody').value.trim()}
 """`;
 }
 
-async function copyPrompt(url) {
+async function copyPrompt() {
   if (!$('nbBody').value.trim()) return toast('Write something first, then check it.', 'error');
-  const win = window.open(url, '_blank'); // opened inside the click so pop-up blockers allow it
-  if (win) win.opener = null;
   try {
     await navigator.clipboard.writeText(buildPrompt());
     toast('Prompt copied. Paste it into the chat, then paste the reply back here.', 'success');
   } catch {
     toast('Couldn’t copy automatically. Try again, or copy your text yourself.', 'error');
   }
-  if (!win) toast('Your browser blocked the new tab. The prompt is copied; open the chat yourself.', 'info');
   $('nbPaste').open = true;
 }
 

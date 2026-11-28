@@ -115,7 +115,7 @@ async function initializeApp() {
       const a = e.target.closest?.('a[href]');
       if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target) return;
       const url = new URL(a.href, location.href);
-      const mode = url.origin === location.origin && !url.search && modeFromPath(url.pathname);
+      const mode = url.origin === location.origin && !url.search && !url.hash && modeFromPath(url.pathname);
       if (!mode) return;
       e.preventDefault();
       switchMode(mode);
@@ -909,17 +909,11 @@ function setupStoryAnalyzerListeners() {
     nativeLang: DataManager.currentUser.nativeLang,
   });
 
-  // The window is opened first (inside the click) so pop-up blockers allow it.
-  const copyAndOpen = async (prompt, url) => {
-    // No 'noopener' feature: with it, window.open always returns null and we'd wrongly report a block.
-    const win = window.open(url, '_blank');
-    if (win) win.opener = null;
+  const copyPrompt = async (prompt) => {
     promptOutput.value = prompt;
-    await copyToClipboard(prompt, 'Prompt copied. Paste it into the chat, then paste the reply back here.');
-    if (!win) toast('Your browser blocked the new tab. The prompt is copied; open the chat yourself.', 'info');
+    await copyToClipboard(prompt, 'Prompt copied. Paste it into any AI chat, then paste the reply back here.');
   };
-  document.getElementById('copyToChatGPT')?.addEventListener('click', () => copyAndOpen(buildStoryPrompt(), 'https://chatgpt.com/'));
-  document.getElementById('copyToClaude')?.addEventListener('click', () => copyAndOpen(buildStoryPrompt(), 'https://claude.ai/new'));
+  document.getElementById('copyStoryPrompt')?.addEventListener('click', () => copyPrompt(buildStoryPrompt()));
 
   generateFromTextBtn?.addEventListener('click', () => {
     const rawText = storyInput.value.trim();
@@ -932,7 +926,7 @@ function setupStoryAnalyzerListeners() {
       nativeLang: DataManager.currentUser.nativeLang,
       simplify: level !== 'Original',
     });
-    copyAndOpen(prompt, 'https://chatgpt.com/');
+    copyPrompt(prompt);
   });
 
   analyzeStoryBtn?.addEventListener('click', analyzeCurrentStory);
