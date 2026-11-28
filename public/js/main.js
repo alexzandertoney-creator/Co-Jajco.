@@ -20,10 +20,12 @@ import learnMode from './modes/learn.js';
 import testMode from './modes/test.js';
 import matchMode from './modes/match.js';
 import deckEditor, { filterCards } from './deckEditor.js';
+import { renderPractice } from './grammarPractice.js';
 
 // Screen <-> URL. Keep in step with PAGES in Server/server.js and "routes" in vercel.json.
 const MODE_PATHS = {
   home: '/', profile: '/profile', flashcards: '/study', learn: '/study/learn', test: '/study/test', match: '/study/match',
+  cases: '/study/cases', verbs: '/study/verbs', prepositions: '/study/prepositions',
   deckEditor: '/decks', storyAnalyzer: '/stories', grammar: '/grammar', notes: '/notes', publicLibrary: '/library',
 };
 const modeFromPath = (p) => {
@@ -237,6 +239,13 @@ function setupEventListeners() {
     toast(`Deck “${deck.name}” created. Add your first cards.`, 'success');
     UI.editorQuestion?.focus();
   });
+
+  // Words / Grammar: back to the exercise you used last in that kind.
+  document.querySelectorAll('.study-kind button').forEach((btn) => btn.addEventListener('click', () => {
+    let last = null;
+    try { last = localStorage.getItem(`lastStudy-${btn.dataset.kind}`); } catch { /* storage blocked */ }
+    switchMode(MODE_PATHS[last] ? last : btn.dataset.kind === 'grammar' ? MODES.CASES_PRACTICE : MODES.FLASHCARDS);
+  }));
 
   // Mode switching
   document.querySelectorAll('.mode-selector button')?.forEach(btn => {
@@ -1082,6 +1091,17 @@ function switchMode(mode, { history = 'push' } = {}) {
     case MODES.MATCH:
       setKeyboardContext(KEYBOARD_CONTEXTS.DISABLED);
       matchMode.start(deck);
+      break;
+
+    case MODES.CASES_PRACTICE:
+    case MODES.VERBS_PRACTICE:
+    case MODES.PREPOSITIONS_PRACTICE:
+      setKeyboardContext(KEYBOARD_CONTEXTS.DISABLED);
+      renderPractice(mode, {
+        learningLang: DataManager.currentUser?.learningLang,
+        // The picked deck's Polish words (answers; reversed decks are fixed on load). "All my words" covers every deck.
+        deck: { name: deck?.name || 'your decks', words: (deck?.cards || []).map((c) => String(c.answer || '').split(/[\s/,;]+/)[0]).filter(Boolean) },
+      });
       break;
 
     case MODES.DECK_EDITOR:

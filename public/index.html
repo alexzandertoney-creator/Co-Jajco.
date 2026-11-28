@@ -66,12 +66,27 @@
     <button id="newDeck" class="ghost">+ New deck</button>
   </div>
 
-  <nav class="study-switch segmented mode-selector" aria-label="Study modes">
-    <button data-mode="flashcards">Flashcards</button>
-    <button data-mode="learn">Learn</button>
-    <button data-mode="test">Test</button>
-    <button data-mode="match">Match</button>
+  <!-- Pick Words or Grammar, and the row of exercises next to it changes to match. -->
+  <nav class="study-switch mode-selector" aria-label="Study modes">
+    <div class="study-kind" role="group" aria-label="What to practise">
+      <button type="button" data-kind="words">Words</button>
+      <button type="button" data-kind="grammar">Grammar</button>
+    </div>
+    <div class="study-group segmented" data-kind="words" role="group" aria-label="Word exercises">
+      <button data-mode="flashcards">Flashcards</button>
+      <button data-mode="learn">Learn</button>
+      <button data-mode="test">Test</button>
+      <button data-mode="match">Match</button>
+    </div>
+    <div class="study-group segmented" data-kind="grammar" role="group" aria-label="Grammar exercises">
+      <button data-mode="cases">Cases</button>
+      <button data-mode="verbs">Verbs</button>
+      <button data-mode="prepositions">Prepositions</button>
+    </div>
   </nav>
+
+  <!-- GRAMMAR PRACTICE (Study → Cases / Verbs / Prepositions), filled by grammarPractice.js -->
+  <section id="practiceContainer" class="mode-container wide grammar-practice"></section>
 
   <!-- HOME -->
   <section id="homeContainer" class="mode-container wide home">
@@ -95,6 +110,15 @@
           <button id="heroContinue" class="ghost on-dark" type="button">Continue studying</button>
         </div>
       </div>
+    </div>
+
+    <div class="daily-challenge" id="dailyChallenge">
+      <span class="challenge-mark" aria-hidden="true"></span>
+      <div class="challenge-body">
+        <p class="field-note-label">Today’s challenge</p>
+        <p id="challengeText" class="challenge-text"></p>
+      </div>
+      <a id="challengeGo" class="button-link small" href="/notes">Start</a>
     </div>
 
     <div class="home-row">

@@ -91,6 +91,8 @@ export const promptOutput = document.getElementById('promptOutput');
 /**
  * Render mode - show/hide containers
  */
+const PRACTICE_MODES = [MODES.CASES_PRACTICE, MODES.VERBS_PRACTICE, MODES.PREPOSITIONS_PRACTICE];
+
 export function renderMode(mode) {
   document.querySelectorAll('.mode-container').forEach(c => c.style.display = 'none');
 
@@ -101,6 +103,7 @@ export function renderMode(mode) {
     mode === MODES.LEARN ? 'learnContainer' :
     mode === MODES.TEST ? 'testContainer' :
     mode === MODES.MATCH ? 'matchContainer' :
+    PRACTICE_MODES.includes(mode) ? 'practiceContainer' :
     mode === MODES.DECK_EDITOR ? 'deckEditorContainer' :
     mode === MODES.STORY_ANALYZER ? 'storyAnalyzerContainer' :
     mode === MODES.PUBLIC_LIBRARY ? 'publicLibraryContainer' :
@@ -112,8 +115,17 @@ export function renderMode(mode) {
     document.getElementById(containerId).style.display = 'flex';
   }
   // Study sub-modes share one main-nav entry; body[data-group] drives which page chrome shows.
-  const group = ['flashcards', 'learn', 'test', 'match'].includes(mode) ? 'study' : mode;
+  const group = ['flashcards', 'learn', 'test', 'match', ...PRACTICE_MODES].includes(mode) ? 'study' : mode;
   document.body.dataset.group = group;
+  // Grammar games don't need cards, so they still work for someone with no decks yet.
+  document.body.toggleAttribute('data-practice', PRACTICE_MODES.includes(mode));
+  // The preposition game doesn't use a deck, so the deck picker would only confuse.
+  document.body.toggleAttribute('data-no-deck', mode === MODES.PREPOSITIONS_PRACTICE);
+  if (group === 'study') {
+    const kind = PRACTICE_MODES.includes(mode) ? 'grammar' : 'words';
+    document.querySelectorAll('.study-kind button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.kind === kind)));
+    try { localStorage.setItem(`lastStudy-${kind}`, mode); } catch { /* storage blocked */ }
+  }
   document.querySelectorAll('.mode-selector button').forEach(b => {
     const active = b.dataset.group ? b.dataset.group === group : b.dataset.mode === mode;
     b.setAttribute('aria-current', active ? 'page' : 'false');

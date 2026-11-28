@@ -7,6 +7,7 @@ import { mascot } from './art.js';
 import { langName } from './constants.js';
 import * as DataManager from './data.js';
 import { shuffleArray } from './utils.js';
+import { completeChallenge } from './challenge.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
@@ -153,6 +154,7 @@ async function flushSave() {
     const saved = await api('PUT', `/api/library/notes/${note.id}`, change);
     Object.assign(note, { updatedAt: saved.updatedAt });
     if (note === current) $('nbStatus').textContent = `Saved · ${wordCount(note.body)}`;
+    if (note.body?.trim()) completeChallenge('note');
     notes.sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
     renderList();
   } catch (e) {

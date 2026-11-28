@@ -1,6 +1,7 @@
 // ============ GRAMMAR GUIDE (the "Grammar" section) ============
 // A friendly reference for Polish: cases, gender, verbs, adjectives, numbers, prepositions
-// and pronouns, with real word forms from the grammar data, a word lookup and a case quiz.
+// and pronouns, with real word forms from the grammar data and a word lookup.
+// The practice games live in Study (grammarPractice.js).
 
 import { CASES, GENDERS, grammarFor, openGrammarSheet, shardOf } from './grammar.js';
 import { shuffleArray } from './utils.js';
@@ -33,7 +34,7 @@ const section = (title, intro) => {
 
 const examplesCache = new Map();
 // Looks the words up in parallel (each may need a different data file).
-async function nouns(words) {
+export async function nouns(words) {
   const found = await Promise.all(words.map((w) => {
     if (!examplesCache.has(w)) examplesCache.set(w, grammarFor(w).catch(() => null));
     return examplesCache.get(w);
@@ -43,7 +44,7 @@ async function nouns(words) {
 
 // Deck words grouped by data file, taken from the fullest files first, so practice
 // needs only a few small downloads instead of one per word.
-function fewFiles(words, max = 60, files = 5) {
+export function fewFiles(words, max = 60, files = 5) {
   const byShard = new Map();
   for (const w of new Set(words.map((x) => String(x).toLowerCase()))) {
     if (!/\p{L}{3,}/u.test(w)) continue;
@@ -393,100 +394,8 @@ function simpleTable(headers, rows) {
   return wrap;
 }
 
-// ---------- Case practice ----------
-// Fill the gap with the right form of a noun. Questions come from the learner's own deck
-// nouns when there are enough, otherwise from everyday words.
-const DEFAULT_NOUNS = ['kot', 'pies', 'kobieta', 'mama', 'dom', 'okno', 'książka', 'samochód', 'miasto', 'brat', 'siostra', 'kawa', 'stół', 'szkoła', 'telefon', 'dziecko'];
-const TEMPLATES = [
-  { idx: 1, text: 'Nie widzę ___.', why: 'dopełniacz: the object of a negated verb' },
-  { idx: 1, text: 'Idę do ___.', why: 'dopełniacz: after do' },
-  { idx: 2, text: 'Przyglądam się ___.', why: 'celownik: przyglądać się komu? czemu?' },
-  { idx: 3, text: 'Widzę ___.', why: 'biernik: the direct object (kogo? co?)' },
-  { idx: 4, text: 'Rozmawiam z ___.', why: 'narzędnik: after z meaning “with”' },
-  { idx: 5, text: 'Myślę o ___.', why: 'miejscownik: after o meaning “about”' },
-  { idx: 8, text: 'Mam pięć ___.', why: 'dopełniacz plural: after 5 and more', skip: (g) => g.entry.g === 'm-pers' },
-  { idx: 10, text: 'Lubię te ___.', why: 'biernik plural', skip: (g) => g.entry.g === 'm-pers' },
-];
-
-async function practiceTopic(getDeckWords) {
-  const box = el('div');
-  const s = section('Case practice', 'Pick the form that fits the sentence. The word in brackets is the dictionary form.');
-  const panel = el('div', 'panel quiz gg-quiz');
-  s.appendChild(panel);
-  box.appendChild(s);
-
-  let pool = await nouns(fewFiles(getDeckWords?.() || []));
-  const fromDecks = pool.length >= 4;
-  if (!fromDecks) pool = await nouns(DEFAULT_NOUNS);
-  const source = el('p', 'meta', fromDecks ? 'Using nouns from your decks.' : 'Using everyday nouns.');
-  s.insertBefore(source, panel);
-
-  let qs = []; let i = 0; let score = 0;
-  const build = () => {
-    qs = [];
-    for (let n = 0; n < 40 && qs.length < 10; n++) {
-      const g = pool[Math.floor(Math.random() * pool.length)];
-      const t = TEMPLATES[Math.floor(Math.random() * TEMPLATES.length)];
-      if (t.skip?.(g)) continue;
-      const answer = first(g.entry.f[t.idx]);
-      if (!answer) continue;
-      const others = shuffleArray([...new Set(g.entry.f.map(first).filter((f) => f && f !== answer))]).slice(0, 3);
-      if (others.length < 2) continue;
-      qs.push({ g, t, answer, options: shuffleArray([answer, ...others]) });
-    }
-    i = 0; score = 0;
-  };
-  const show = () => {
-    panel.replaceChildren();
-    if (i >= qs.length) {
-      const art = el('div', 'gg-done-art');
-      art.innerHTML = mascot(score >= qs.length * 0.7 ? 'cheer' : 'wave');
-      panel.append(art, el('p', 'quiz-label', score >= qs.length * 0.7 ? 'Nicely done!' : 'Keep going — cases click with practice'), el('p', 'prompt-word', `${score} / ${qs.length}`));
-      const again = el('button', null, 'Practice again'); again.type = 'button';
-      again.addEventListener('click', () => { build(); show(); });
-      panel.appendChild(again);
-      return;
-    }
-    const q = qs[i];
-    panel.appendChild(el('p', 'quiz-label', `Question ${i + 1} of ${qs.length}`));
-    const sentence = el('p', 'gg-sentence');
-    const [a, b] = q.t.text.split('___');
-    sentence.append(a, el('span', 'gg-gap', '____'), b);
-    sentence.appendChild(el('span', 'gg-base', ` (${first(q.g.entry.f[0])})`));
-    panel.appendChild(sentence);
-    const opts = el('div', 'gg-options');
-    const fb = el('p', 'gg-feedback');
-    q.options.forEach((o) => {
-      const btn = el('button', 'test-option', o); btn.type = 'button';
-      btn.addEventListener('click', () => {
-        if (opts.dataset.done) return;
-        opts.dataset.done = '1';
-        const ok = o === q.answer;
-        if (ok) score++;
-        for (const x of opts.children) { x.disabled = true; if (x.textContent === q.answer) x.classList.add('correct'); }
-        if (!ok) btn.classList.add('incorrect');
-        sentence.querySelector('.gg-gap').textContent = q.answer;
-        fb.className = `gg-feedback ${ok ? 'correct' : 'incorrect'}`;
-        fb.textContent = `${ok ? 'Correct! ' : ''}${q.t.why}.`;
-        const next = el('button', null, i + 1 < qs.length ? 'Next' : 'See score'); next.type = 'button';
-        next.addEventListener('click', () => { i++; show(); });
-        const more = el('button', 'ghost', `All forms of ${first(q.g.entry.f[0])}`); more.type = 'button';
-        more.addEventListener('click', () => openGrammarSheet(q.g));
-        const row = el('div', 'gg-next'); row.append(more, next);
-        panel.appendChild(row);
-        next.focus({ preventScroll: true });
-      });
-      opts.appendChild(btn);
-    });
-    panel.append(opts, fb);
-  };
-  build();
-  show();
-  return box;
-}
-
 // ---------- Endings chart ----------
-function chartTable(label, part) {
+export function chartTable(label, part) {
   const wrap = el('div', 'cc-table-wrap');
   wrap.appendChild(el('h4', 'cc-sub', label));
   const t = el('table', 'cc-table');
@@ -556,8 +465,14 @@ function takeJump() {
 const TOPICS = [
   ['cases', 'Cases', casesTopic], ['chart', 'Endings chart', chartTopic], ['gender', 'Gender', genderTopic], ['verbs', 'Verbs', verbsTopic],
   ['adjectives', 'Adjectives', adjectivesTopic], ['numbers', 'Numbers', numbersTopic],
-  ['prepositions', 'Prepositions', prepositionsTopic], ['pronouns', 'Pronouns', pronounsTopic], ['practice', 'Practice', practiceTopic],
+  ['prepositions', 'Prepositions', prepositionsTopic], ['pronouns', 'Pronouns', pronounsTopic],
 ];
+
+// Topics with a game in Study → Grammar.
+const PRACTICE_LINKS = {
+  cases: ['/study/cases', 'the cases'], chart: ['/study/cases', 'the cases'],
+  verbs: ['/study/verbs', 'verb forms'], prepositions: ['/study/prepositions', 'prepositions'],
+};
 
 let built = false;
 let openTopic = null;
@@ -610,6 +525,12 @@ export function renderGrammarGuide({ learningLang, getDeckWords } = {}) {
     const topic = TOPICS.find(([k]) => k === key) || TOPICS[0];
     body.innerHTML = loader('Loading…');
     const content = await topic[2](getDeckWords, jump);
+    const game = PRACTICE_LINKS[key];
+    if (game) {
+      const a = el('a', 'button-link gg-practise', `Practise ${game[1]}`);
+      a.href = game[0];
+      content.appendChild(a);
+    }
     if (t === token) body.replaceChildren(content);
   };
   TOPICS.forEach(([key, label]) => {

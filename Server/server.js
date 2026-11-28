@@ -25,6 +25,7 @@ app.use('/api/dictionary', dictionaryRoutes);
 const PUBLIC = path.join(__dirname, '../public');
 const PAGES = {
   '/study': 'index.html', '/study/learn': 'index.html', '/study/test': 'index.html', '/study/match': 'index.html',
+  '/study/cases': 'index.html', '/study/verbs': 'index.html', '/study/prepositions': 'index.html',
   '/decks': 'index.html', '/stories': 'index.html', '/grammar': 'index.html', '/notes': 'index.html', '/library': 'index.html', '/profile': 'index.html',
   '/review': 'smartReview.html', '/library/starter': 'recommended.html', '/login': 'login.html', '/register': 'register.html',
 };

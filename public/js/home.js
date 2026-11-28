@@ -5,6 +5,7 @@ import { langName } from './constants.js';
 import { isDue } from './utils.js';
 import { speakText } from './tts.js';
 import { mascot, patch } from './art.js';
+import { todayChallenge } from './challenge.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -58,12 +59,23 @@ export function renderHome(ctx) {
   cont.classList.toggle('primary-on-dark', !stats.due);
   cont.onclick = () => (own.length ? ctx.onStudy(lastDeckId(own)) : (window.location.href = '/library/starter'));
 
+  renderChallenge();
   renderTrail(profile);
   $('statLearned').textContent = stats.learned;
   $('statMastered').textContent = stats.mastered;
   $('statAccuracy').textContent = stats.accuracy == null ? '–' : `${stats.accuracy}%`;
   renderWordOfDay(own, user);
   renderNotebooks(own, ctx);
+}
+
+function renderChallenge() {
+  const c = todayChallenge();
+  $('dailyChallenge').classList.toggle('done', c.done);
+  $('challengeText').textContent = c.done ? `Done: ${c.text.charAt(0).toLowerCase()}${c.text.slice(1)}` : c.text;
+  const go = $('challengeGo');
+  go.hidden = c.done;
+  go.textContent = c.label;
+  go.href = c.go;
 }
 
 // The streak as a trail: the last 7 days as markers, today at the end.

@@ -1775,3 +1775,46 @@ body.app-loading .main > :not(.app-loader) { display: none !important; }
   .nb-list { position: static; max-height: 220px; }
   .nb-body { min-height: 200px; }
 }
+
+/* ---------- Study tab row: Words | Grammar, then that kind's exercises ---------- */
+.study-switch { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; }
+.study-switch { gap: 6px 18px; }
+/* Words / Grammar: a quiet text switch that leads; the exercises are the pills you tap. */
+.study-kind { display: inline-flex; gap: 14px; }
+.study-kind button { min-height: 36px; padding: 6px 2px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--bark-soft); font-weight: 700; font-size: 1rem; }
+.study-kind button:hover { background: transparent; color: var(--bark); }
+.study-kind button[aria-pressed="true"] { color: var(--bark); border-bottom-color: var(--pine); }
+/* One highlight colour for whatever is selected, clear in both themes. */
+.study-group button[aria-current="page"], .gg-answer-mode button[aria-pressed="true"] { background: var(--pine); color: var(--cream); }
+body[data-no-deck] .deck-controls { display: none; }
+body:not([data-practice]) .study-group[data-kind="grammar"], body[data-practice] .study-group[data-kind="words"] { display: none; }
+body[data-empty][data-practice][data-group="study"] .study-switch { display: flex; }
+body[data-practice] .deck-empty-state { display: none !important; }
+
+/* ---------- Grammar practice games ---------- */
+.grammar-practice { gap: 14px; }
+.gg-practice-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+.gg-practice-head h2 { margin: 0 0 4px; }
+.gg-practice-head .meta { margin: 0; }
+.gg-practice { display: flex; flex-direction: column; gap: 12px; }
+.gg-practice > .meta { margin: 0; }
+.gg-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.gg-q-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.gg-q-top .quiz-label { margin: 0; }
+.gg-type { display: flex; gap: 8px; }
+.gg-type input { flex: 1; min-width: 0; font-size: 1.1rem; }
+.gg-type input.correct { border-color: var(--moss); background: var(--moss-soft); }
+.gg-type input.incorrect { border-color: var(--rust); background: var(--rust-soft); }
+.gg-practise { align-self: flex-start; margin-top: 20px; }
+@media (max-width: 600px) { .gg-options { grid-template-columns: 1fr; } }
+
+/* ---------- Daily challenge (Home) ---------- */
+.daily-challenge { display: flex; align-items: center; gap: 14px; padding: 14px 18px; margin-bottom: 18px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); }
+.daily-challenge .field-note-label { margin: 0; color: var(--bark-soft); }
+.challenge-body { flex: 1; min-width: 0; }
+.challenge-text { margin: 2px 0 0; font-weight: 700; color: var(--bark); }
+.challenge-mark { width: 26px; height: 26px; flex-shrink: 0; border-radius: 50%; border: 2px dashed var(--line-strong); }
+.daily-challenge.done .challenge-mark { border: 0; background: var(--moss) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 5 5 9-10'/%3E%3C/svg%3E") center / 16px no-repeat; }
+.daily-challenge.done .challenge-text { color: var(--moss); }
+.button-link.small { min-height: 36px; padding: 6px 16px; font-size: .875rem; flex-shrink: 0; }
+.button-link[hidden] { display: none; }

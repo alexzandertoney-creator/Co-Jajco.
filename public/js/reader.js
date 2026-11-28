@@ -6,6 +6,7 @@ import { speakText, pickVoice, speechLang, hasVoiceFor } from './tts.js';
 import { lookupWords } from './data.js';
 import { showGrammar } from './grammar.js';
 import { langName } from './constants.js';
+import { completeChallenge } from './challenge.js';
 
 const $ = (id) => document.getElementById(id);
 const norm = (s) => String(s ?? '').toLowerCase().normalize('NFC').replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '').trim();
@@ -466,6 +467,7 @@ export async function openReader(data, { learningLang, nativeLang, callbacks = {
     meanings: new Map((data.tokens || []).filter((t) => t.translation).map((t) => [norm(t.text), t.translation])),
   });
   $('readerTitle').textContent = data.title || 'Story';
+  completeChallenge('story');
   render();
   renderWords();
   updateAudioUi();
