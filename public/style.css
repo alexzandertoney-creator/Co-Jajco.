@@ -706,7 +706,7 @@ details.panel[open] > summary::after { transform: rotate(45deg); }
   position: relative;
   width: 100%; max-width: 520px; height: 320px;
   transform-style: preserve-3d;
-  transition: transform .55s var(--ease);
+  transition: transform .4s var(--ease);
   cursor: pointer;
 }
 .card.flipped { transform: rotateY(180deg); }

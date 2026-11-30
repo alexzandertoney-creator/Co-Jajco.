@@ -8,7 +8,7 @@ import { speakText } from './js/tts.js';
 import { loadProfile, recordAnswer } from './js/profile.js';
 import { renderIdentity } from './js/home.js';
 import { mascot } from './js/art.js';
-import { showCardGrammar } from './js/grammar.js';
+import { showCardGrammar, grammarFor } from './js/grammar.js';
 import { fixReversedDecks } from './js/data.js';
 
 const NEW_PER_SESSION = 10;
@@ -125,8 +125,11 @@ function showCard() {
     noteEl.hidden = !card.note;
     showCardGrammar(cardEl, card, frontIsQuestion, user?.learningLang);
     requestAnimationFrame(() => cardEl.classList.remove('no-transition'));
-    autoSpeak();
+    setTimeout(autoSpeak, 50); // after the new word is on screen: starting speech can stall a frame
   });
+  // Load the next card's grammar now, so its line is ready when it comes up.
+  const next = queue[(index + 1) % queue.length]?.card;
+  if (next?.answer && user?.learningLang === 'pl') grammarFor(next.answer).catch(() => {});
   progressEl.textContent = `${index + 1} / ${queue.length}`;
 }
 

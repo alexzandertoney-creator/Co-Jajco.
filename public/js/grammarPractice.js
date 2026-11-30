@@ -225,31 +225,83 @@ async function verbsOf(words) {
   const seen = new Set();
   return found.filter((g) => {
     const e = g?.entry;
-    if (e?.p !== 'v' || e.pres?.length !== 6 || !e.pres.every(Boolean) || seen.has(e.inf)) return false;
+    const forms = e?.a === 'pf' ? e.fut : e?.pres; // perfective verbs have a future instead of a present
+    if (e?.p !== 'v' || forms?.length !== 6 || !forms.every(Boolean) || seen.has(e.inf)) return false;
     seen.add(e.inf);
     return true;
   });
 }
 
-async function verbsGame(root, { deck, typed }) {
+// Past and future need the gender for ja / ty / my / wy, so those get a ♂ / ♀ hint.
+const BE_FUTURE = ['będę', 'będziesz', 'będzie', 'będziemy', 'będziecie', 'będą'];
+const TENSES = [['all', 'All tenses'], ['pres', 'Present'], ['past', 'Past'], ['fut', 'Future']];
+const PAST_WHO = [ // [pronoun, past row, index in row, gender hint]
+  ['ja', 'm', 0, '♂'], ['ja', 'f', 0, '♀'], ['ty', 'm', 1, '♂'], ['ty', 'f', 1, '♀'],
+  ['on', 'm', 2], ['ona', 'f', 2], ['my', 'v', 0, '♂'], ['my', 'nv', 0, '♀'],
+  ['wy', 'v', 1, '♂'], ['wy', 'nv', 1, '♀'], ['oni', 'v', 2], ['one', 'nv', 2],
+];
+
+function verbQuestion(g, tense, perfective) {
+  const e = g.entry; const p = Math.floor(Math.random() * 6);
+  const more = [`All forms of ${e.inf}`, () => openGrammarSheet(g)];
+  const pf = e.a === 'pf';
+  if (tense === 'pres') {
+    if (pf) return null; // perfective verbs have no present tense
+    const forms = e.pres.map(first);
+    const options = optionsFor(forms[p], forms);
+    return options && { before: `${pick(PRONOUNS[p])} `, after: '.', base: e.inf, answer: forms[p], options, forms,
+      why: `${PERSON[p]}: ${forms[p]} — present tense of ${e.inf}`, more };
+  }
+  if (tense === 'past') {
+    const [who, row, k, hint] = pick(PAST_WHO);
+    // Neuter ja / ty forms (robiłom) are never used, so they don't make fair options.
+    const forms = ['m', 'f', 'v', 'nv'].flatMap((r) => e.past?.[r] || []).concat(e.past?.n?.[2] || []).map(first);
+    const answer = first(e.past?.[row]?.[k]);
+    const options = answer && optionsFor(answer, forms);
+    return options && { before: `Wczoraj ${who} `, after: '.', base: hint ? `${e.inf}, ${hint}` : e.inf, answer, options, forms,
+      why: `${who}${hint ? ` (${hint === '♀' ? 'women' : 'men or mixed'})` : ''}: ${answer} — past tense of ${e.inf}`, more };
+  }
+  // Future: a perfective verb has its own future forms; an imperfective one is będę + infinitive.
+  // Usually an imperfective verb uses its perfective partner instead (robić → zrobię).
+  if (!pf && perfective && Math.random() < 0.65) return verbQuestion(perfective, 'fut');
+  if (pf) {
+    const forms = e.fut.map(first);
+    const options = optionsFor(forms[p], forms);
+    return options && { before: `Jutro ${pick(PRONOUNS[p]).toLowerCase()} `, after: '.', base: e.inf, answer: forms[p], options, forms,
+      why: `${e.inf} is perfective (a finished action), so it has its own future: ${forms[p]}`, more };
+  }
+  if (e.inf === 'móc') return null; // “będę mógł”, not “będę móc”
+  return { before: `Jutro ${pick(PRONOUNS[p]).toLowerCase()} `, after: ` ${e.inf}.`, answer: BE_FUTURE[p], options: optionsFor(BE_FUTURE[p], BE_FUTURE), forms: BE_FUTURE,
+    why: `future = będę, będziesz, będzie… + infinitive: ${BE_FUTURE[p]} ${e.inf}`, more };
+}
+
+async function verbsGame(root, { deck, typed, controls }) {
   let pool = await verbsOf(fewFiles(deck.words));
   const fromDeck = pool.length >= 4;
   if (!fromDeck) pool = await verbsOf(DEFAULT_VERBS);
+  const partners = new Map(await Promise.all(pool.filter((g) => g.entry.pair).map(async (g) => {
+    const p = await grammarFor(g.entry.pair).catch(() => null);
+    return [g.entry.inf, p?.entry?.a === 'pf' && p.entry.fut?.length === 6 ? p : null];
+  })));
+  let tense = store('practiceTense') || 'all';
   const panel = el('div', 'panel quiz gg-quiz');
-  root.append(el('p', 'meta', `Present tense: the right form for each person. ${fromDeck ? `Using verbs from “${deck.name}”.` : 'Using everyday verbs.'}`), panel);
-  runQuiz(panel, () => tenOf(() => {
-    const g = pick(pool); const p = Math.floor(Math.random() * 6);
-    const forms = g.entry.pres.map(first);
-    const options = optionsFor(forms[p], forms);
-    if (!options) return null;
-    return { before: `${pick(PRONOUNS[p])} `, after: '.', base: g.entry.inf, answer: forms[p], options, forms,
-      why: `${PERSON[p]}: ${forms[p]} — present tense of ${g.entry.inf}`, more: [`All forms of ${g.entry.inf}`, () => openGrammarSheet(g)] };
-  }), { typed });
+  const play = () => runQuiz(panel, () => tenOf(() =>
+    { const g = pick(pool); return verbQuestion(g, tense === 'all' ? pick(['pres', 'past', 'fut']) : tense, partners.get(g.entry.inf)); }), { typed });
+
+  const label = el('label', 'inline-select gg-case-pick');
+  const select = el('select'); select.setAttribute('aria-label', 'Which tense');
+  TENSES.forEach(([k, text]) => select.add(new Option(text, k)));
+  select.value = tense;
+  select.addEventListener('change', () => { tense = select.value; store('practiceTense', tense); play(); });
+  label.appendChild(select);
+  controls.prepend(label);
+  root.append(el('p', 'meta', fromDeck ? `Using verbs from “${deck.name}”.` : 'Using everyday verbs.'), panel);
+  play();
 }
 
 // ---------- Prepositions ----------
-// Hand-written so every sentence is natural. Two kinds: pick the preposition, or pick the
-// form that follows it. c = the case the preposition takes here (for the chart).
+// Hand-written so every sentence is natural: pick the preposition that fits.
+// c = the case the preposition takes here (for the chart).
 const D = 1, C = 2, B = 3, N = 4, M = 5;
 const PREP_WORDS = [
   ['Idę ___ sklepu.', 'do', ['do', 'na', 'w', 'z'], D, 'do + dopełniacz: going to a place you go into'],
@@ -270,46 +322,34 @@ const PREP_WORDS = [
   ['Wracam ___ pracy.', 'z', ['z', 'do', 'na', 'o'], D, 'z + dopełniacz: back from a place'],
   ['Mam list ___ brata.', 'od', ['od', 'z', 'do', 'u'], D, 'od + dopełniacz: from a person'],
   ['Jedziemy ___ wakacje.', 'na', ['na', 'do', 'w', 'o'], B, 'na + biernik: going on holiday or to an event'],
-];
-const PREP_FORMS = [
-  ['Idę do ___.', 'sklep', 'sklepu', ['sklep', 'sklepu', 'sklepie', 'sklepem'], D, 'do + dopełniacz'],
-  ['Mieszkam w ___.', 'Warszawa', 'Warszawie', ['Warszawa', 'Warszawy', 'Warszawie', 'Warszawę'], M, 'w + miejscownik: where?'],
-  ['Idę na ___.', 'poczta', 'pocztę', ['poczta', 'poczty', 'pocztę', 'poczcie'], B, 'na + biernik: where to?'],
-  ['Jestem na ___.', 'poczta', 'poczcie', ['poczta', 'poczty', 'pocztę', 'poczcie'], M, 'na + miejscownik: where?'],
-  ['Kawa z ___.', 'mleko', 'mlekiem', ['mleko', 'mleka', 'mlekiem', 'mleku'], N, 'z + narzędnik: with'],
-  ['Herbata bez ___.', 'cukier', 'cukru', ['cukier', 'cukru', 'cukrem', 'cukrze'], D, 'bez + dopełniacz'],
-  ['Rozmawiamy o ___.', 'praca', 'pracy', ['praca', 'pracy', 'pracę', 'pracą'], M, 'o + miejscownik: about'],
-  ['Kot śpi pod ___.', 'łóżko', 'łóżkiem', ['łóżko', 'łóżka', 'łóżkiem', 'łóżku'], N, 'pod + narzędnik: where?'],
-  ['Kot wchodzi pod ___.', 'łóżko', 'łóżko', ['łóżko', 'łóżka', 'łóżkiem', 'łóżku'], B, 'pod + biernik: where to? (moving under it)'],
-  ['To prezent dla ___.', 'mama', 'mamy', ['mama', 'mamy', 'mamie', 'mamę'], D, 'dla + dopełniacz'],
-  ['Idę z ___.', 'kolega', 'kolegą', ['kolega', 'kolegi', 'koledze', 'kolegą'], N, 'z + narzędnik: with someone'],
-  ['Wracam ze ___.', 'szkoła', 'szkoły', ['szkoła', 'szkoły', 'szkole', 'szkołą'], D, 'z (ze) + dopełniacz: from a place'],
-  ['Jestem w ___.', 'szkoła', 'szkole', ['szkoła', 'szkoły', 'szkole', 'szkołą'], M, 'w + miejscownik: where?'],
-  ['Idę do ___.', 'lekarz', 'lekarza', ['lekarz', 'lekarza', 'lekarzu', 'lekarzem'], D, 'do + dopełniacz, for people too'],
-  ['Dziękuję za ___.', 'pomoc', 'pomoc', ['pomoc', 'pomocy', 'pomocą'], B, 'za + biernik: thanks for'],
-  ['Spotkajmy się przed ___.', 'kino', 'kinem', ['kino', 'kina', 'kinem', 'kinie'], N, 'przed + narzędnik: in front of'],
-  ['Jedziemy nad ___.', 'morze', 'morze', ['morze', 'morza', 'morzem', 'morzu'], B, 'nad + biernik: where to? (to the sea, a lake)'],
-  ['Jesteśmy nad ___.', 'morze', 'morzem', ['morze', 'morza', 'morzem', 'morzu'], N, 'nad + narzędnik: where? (by the sea)'],
+  ['Gram ___ gitarze.', 'na', ['na', 'w', 'z', 'o'], M, 'grać na + miejscownik: playing an instrument'],
+  ['Gram ___ piłkę.', 'w', ['w', 'na', 'z', 'do'], B, 'grać w + biernik: playing a game or sport'],
+  ['Jestem ___ poczcie.', 'na', ['na', 'w', 'do', 'u'], M, 'na + miejscownik: where? for places like poczta, dworzec, koncert'],
+  ['Jestem ___ szkole.', 'w', ['w', 'na', 'do', 'u'], M, 'w + miejscownik: inside a building'],
+  ['Kot wchodzi ___ łóżko.', 'pod', ['pod', 'w', 'do', 'o'], B, 'pod + biernik: where to? (moving under it)'],
+  ['Idę ___ kolegą.', 'z', ['z', 'do', 'u', 'o'], N, 'z + narzędnik: with someone'],
+  ['Wracam ___ szkoły.', 'ze', ['ze', 'do', 'od', 'na'], D, 'ze + dopełniacz: from a place (z becomes ze before sz-, z-, s- clusters)'],
+  ['Spotkajmy się ___ kinem.', 'przed', ['przed', 'po', 'w', 'do'], N, 'przed + narzędnik: in front of'],
+  ['Jesteśmy ___ morzem.', 'nad', ['nad', 'do', 'w', 'o'], N, 'nad + narzędnik: by the sea or a lake'],
+  ['Rozmawiamy ___ pracy.', 'o', ['o', 'do', 'z', 'na'], M, 'o + miejscownik: talking about something'],
+  ['Czekam ___ autobus.', 'na', ['na', 'do', 'o', 'w'], B, 'czekać na + biernik: waiting for'],
+  ['Idę ___ spacer.', 'na', ['na', 'do', 'w', 'z'], B, 'na + biernik: going for a walk, to a concert, to lunch'],
 ];
 
 function prepositionsGame(root, { typed }) {
   const panel = el('div', 'panel quiz gg-quiz');
-  root.append(el('p', 'meta', 'Pick the preposition, or the form that comes after it.'), panel);
-  const questions = [
-    ...PREP_WORDS.map(([s, answer, options, c, why]) => ({ s, answer, options, c, why })),
-    ...PREP_FORMS.map(([s, base, answer, options, c, why]) => ({ s, base, answer, options, c, why })),
-  ];
-  runQuiz(panel, () => shuffleArray(questions).slice(0, 10).map(({ s, base, answer, options, c, why }) => {
+  root.append(panel);
+  runQuiz(panel, () => shuffleArray(PREP_WORDS).slice(0, 10).map(([s, answer, options, c, why]) => {
     const [before, after] = s.split('___');
-    return { before, after, base, answer, options: shuffleArray(options), why, chart: c };
+    return { before, after, answer, options: shuffleArray(options), why, chart: c };
   }), { typed });
 }
 
 // ---------- Page ----------
 const GAMES = {
   cases: ['Cases', 'Put the noun in the right case.', casesGame],
-  verbs: ['Verbs', 'Match the verb to the person.', verbsGame],
-  prepositions: ['Prepositions', 'Which preposition, and which case after it?', prepositionsGame],
+  verbs: ['Verbs', 'The right form for the person and the tense.', verbsGame],
+  prepositions: ['Prepositions', 'Pick the preposition that fits the sentence.', prepositionsGame],
 };
 
 let token = 0;

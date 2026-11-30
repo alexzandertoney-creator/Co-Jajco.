@@ -3,7 +3,7 @@
 import { shuffleArray } from '../utils.js';
 import { autoSpeakCard, speakText } from '../tts.js';
 import { card, questionEl, answerEl } from '../ui.js';
-import { showCardGrammar } from '../grammar.js';
+import { showCardGrammar, grammarFor } from '../grammar.js';
 
 export class FlashcardsMode {
   constructor() {
@@ -50,8 +50,11 @@ export class FlashcardsMode {
         card.classList.remove('no-transition');
       });
 
-      this.autoSpeak(currentCard, deck, learningLang);
+      setTimeout(() => this.autoSpeak(currentCard, deck, learningLang), 50); // after the word is on screen
     });
+    // Load the next card's grammar now, so its line is ready when it comes up.
+    const next = cards[(this.currentCardIndex + 1) % cards.length];
+    if (next?.answer && learningLang === 'pl') grammarFor(next.answer).catch(() => {});
 
   }
 

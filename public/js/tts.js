@@ -35,12 +35,26 @@ export function speakText(text, langCode = 'en', rate = 0.9) {
   speechSynthesis.speak(utterance);
 }
 
-/** Best installed voice for a language code (exact locale first, then same language). */
+// macOS ships joke voices (Albert, Bad News, Whisper…) listed as normal en-US voices.
+const NOVELTY = /^(albert|bad news|bahh|bells|boing|bubbles|cellos|deranged|fred|good news|hysterical|jester|junior|kathy|organ|pipe organ|ralph|superstar|trinoids|whisper|wobble|zarvox|eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley)\b/i;
+
+/** The best voice for a locale: same language, no novelty voices; then better quality, the exact locale, the system default. */
+export function bestVoice(voices, lang) {
+  const base = lang.split('-')[0].toLowerCase();
+  const norm = (v) => v.lang.replace('_', '-').toLowerCase();
+  const score = (v) => (/premium|enhanced|natural|neural|siri/i.test(v.name) ? 8 : 0)
+    + (/google|samantha|daniel|zosia|microsoft/i.test(v.name) ? 4 : 0)
+    + (norm(v) === lang.toLowerCase() ? 2 : 0)
+    + (v.default ? 1 : 0);
+  return voices
+    .filter((v) => norm(v).startsWith(base) && !NOVELTY.test(v.name))
+    .sort((a, b) => score(b) - score(a))[0] || null;
+}
+
+/** Best installed voice for a language code. */
 export function pickVoice(langCode) {
   if (!window.speechSynthesis) return null;
-  const lang = langMap[langCode] || 'en-US';
-  const voices = speechSynthesis.getVoices();
-  return voices.find(v => v.lang === lang) || voices.find(v => v.lang.startsWith(lang.split('-')[0])) || null;
+  return bestVoice(speechSynthesis.getVoices(), langMap[langCode] || 'en-US');
 }
 
 export const speechLang = (langCode) => langMap[langCode] || 'en-US';

@@ -50,3 +50,14 @@ assert.equal(looksReversed(deck(pl.slice(0, 2).map(([q, a]) => [a, q]))), false)
 assert.equal(looksReversed(deck(pl.map(([q, a]) => [a, q]), 'en')), false); // Polish speaker learning English
 assert.equal(looksReversed(deck(pl.map(([q, a]) => [`Correct this: ${a}`, a]))), false); // both sides Polish
 console.log('reversed decks ok');
+
+// Voice choice: never a macOS novelty voice, better voices first.
+import { bestVoice } from '../public/js/tts.js';
+const V = (name, lang, d = false) => ({ name, lang, default: d });
+const mac = [V('Albert', 'en-US'), V('Bad News', 'en-US'), V('Fred', 'en-US'), V('Samantha', 'en-US'), V('Zosia', 'pl-PL'), V('Daniel', 'en-GB')];
+assert.equal(bestVoice(mac, 'en-US').name, 'Samantha');
+assert.equal(bestVoice([V('Albert', 'en-US'), V('Daniel', 'en-GB')], 'en-US').name, 'Daniel');
+assert.equal(bestVoice([V('Samantha', 'en-US'), V('Ava (Premium)', 'en-US')], 'en-US').name, 'Ava (Premium)');
+assert.equal(bestVoice(mac, 'pl-PL').name, 'Zosia');
+assert.equal(bestVoice([V('Albert', 'en-US')], 'en-US'), null); // the browser's default beats a joke voice
+console.log('VOICE CHECKS PASSED');
