@@ -69,7 +69,7 @@
           input = document.createElement('select');
           f.options.forEach((o) => input.add(new Option(o, o)));
         } else {
-          input = document.createElement('input');
+          input = document.createElement(f.multiline ? 'textarea' : 'input');
           if (f.type) input.type = f.type;
           if (f.autocomplete) input.setAttribute('autocomplete', f.autocomplete);
           input.placeholder = f.placeholder || '';

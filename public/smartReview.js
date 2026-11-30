@@ -3,13 +3,14 @@
 // "I knew it" schedules a card further out; "Not yet" brings it back later in
 // this session and resets its schedule. See scheduleCard() in js/utils.js.
 
-import { scheduleCard, isDue, isNew, shuffleArray } from './js/utils.js';
+import { scheduleCard, isDue, isNew, shuffleArray, gradeAnswer } from './js/utils.js';
 import { speakText } from './js/tts.js';
 import { loadProfile, recordAnswer } from './js/profile.js';
 import { renderIdentity } from './js/home.js';
 import { mascot } from './js/art.js';
 import { showCardGrammar, grammarFor } from './js/grammar.js';
 import { fixReversedDecks } from './js/data.js';
+import { showExample } from './js/examples.js';
 
 const NEW_PER_SESSION = 10;
 const ALL = 'all';
@@ -123,6 +124,7 @@ function showCard() {
     answerEl.textContent = frontIsQuestion ? card.answer : card.question;
     noteEl.textContent = card.note || '';
     noteEl.hidden = !card.note;
+    showExample(document.getElementById('answerExample'), card, user?.learningLang);
     showCardGrammar(cardEl, card, frontIsQuestion, user?.learningLang);
     requestAnimationFrame(() => cardEl.classList.remove('no-transition'));
     setTimeout(autoSpeak, 50); // after the new word is on screen: starting speech can stall a frame
@@ -131,7 +133,49 @@ function showCard() {
   const next = queue[(index + 1) % queue.length]?.card;
   if (next?.answer && user?.learningLang === 'pl') grammarFor(next.answer).catch(() => {});
   progressEl.textContent = `${index + 1} / ${queue.length}`;
+  showTyping();
 }
+
+// ---------- Typed answers ----------
+// Typing the word is an honest test: “I knew it” is easy to click when you half knew it.
+const answerMode = $('answerMode');
+try { answerMode.value = localStorage.getItem('reviewAnswerMode') || 'flip'; } catch { /* storage blocked */ }
+let typedResult = null;
+function showTyping() {
+  const typing = answerMode.value === 'type';
+  $('studyControls').hidden = typing;
+  $('typeAnswer').hidden = !typing;
+  $('typedFeedback').hidden = true;
+  typedResult = null;
+  const input = $('typedAnswer');
+  input.value = ''; input.readOnly = false; input.className = '';
+  $('typedCheck').textContent = 'Check';
+  if (typing) input.focus({ preventScroll: true });
+}
+$('typeAnswer').addEventListener('submit', (e) => {
+  e.preventDefault();
+  if (!queue.length) return;
+  if (typedResult) return answer(typedResult !== 'wrong'); // second Enter: next card
+  const input = $('typedAnswer');
+  if (!input.value.trim()) return input.focus();
+  const { card } = queue[index];
+  const expected = frontIsQuestion ? card.answer : card.question;
+  const { result, expected: shown } = gradeAnswer(input.value, expected);
+  typedResult = result;
+  input.readOnly = true;
+  input.className = result === 'wrong' ? 'incorrect' : 'correct';
+  const fb = $('typedFeedback');
+  fb.className = `typed-feedback ${result === 'wrong' ? 'incorrect' : 'correct'}`;
+  fb.textContent = result === 'correct' ? 'Correct!' : result === 'almost' ? `Nearly: ${shown || expected}. Mind the accents.` : `Not quite. It’s ${expected}.`;
+  fb.hidden = false;
+  $('typedCheck').textContent = 'Next';
+  if (!cardEl.classList.contains('flipped')) flip();
+  $('typedCheck').focus({ preventScroll: true });
+});
+answerMode.addEventListener('change', () => {
+  try { localStorage.setItem('reviewAnswerMode', answerMode.value); } catch { /* storage blocked */ }
+  showTyping();
+});
 
 function answer(correct) {
   if (!queue.length) return;

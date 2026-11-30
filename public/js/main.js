@@ -25,7 +25,7 @@ import { renderPractice } from './grammarPractice.js';
 // Screen <-> URL. Keep in step with PAGES in Server/server.js and "routes" in vercel.json.
 const MODE_PATHS = {
   home: '/', profile: '/profile', flashcards: '/study', learn: '/study/learn', test: '/study/test', match: '/study/match',
-  cases: '/study/cases', verbs: '/study/verbs', prepositions: '/study/prepositions',
+  cases: '/study/cases', verbs: '/study/verbs', prepositions: '/study/prepositions', aspect: '/study/aspect', listen: '/study/listen',
   deckEditor: '/decks', storyAnalyzer: '/stories', grammar: '/grammar', notes: '/notes', publicLibrary: '/library',
 };
 const modeFromPath = (p) => {
@@ -491,6 +491,8 @@ function setupDeckEditorListeners() {
       if (seq === dictSeq) renderDict(rows, q); // ignore slower, older answers
     }, 250);
   });
+
+  document.getElementById('addExamplesBtn')?.addEventListener('click', () => deckEditor.addExamples(DataManager.getDeck(currentDeckIndex)));
 
   document.getElementById('swapAllSidesBtn')?.addEventListener('click', async () => {
     await deckEditor.swapAllSides(DataManager.getDeck(currentDeckIndex));
@@ -1096,11 +1098,13 @@ function switchMode(mode, { history = 'push' } = {}) {
     case MODES.CASES_PRACTICE:
     case MODES.VERBS_PRACTICE:
     case MODES.PREPOSITIONS_PRACTICE:
+    case MODES.ASPECT_PRACTICE:
+    case MODES.LISTEN:
       setKeyboardContext(KEYBOARD_CONTEXTS.DISABLED);
       renderPractice(mode, {
         learningLang: DataManager.currentUser?.learningLang,
         // The picked deck's Polish words (answers; reversed decks are fixed on load). "All my words" covers every deck.
-        deck: { name: deck?.name || 'your decks', words: (deck?.cards || []).map((c) => String(c.answer || '').split(/[\s/,;]+/)[0]).filter(Boolean) },
+        deck: { name: deck?.name || 'your decks', cards: deck?.cards || [], words: (deck?.cards || []).map((c) => String(c.answer || '').split(/[\s/,;]+/)[0]).filter(Boolean) },
       });
       break;
 

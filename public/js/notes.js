@@ -323,24 +323,11 @@ function renderCheck(check) {
 // Each fix becomes a card in a "My mistakes" deck: front "Correct this: …", back the fix, note = why.
 async function addMistakeCards(check, btn) {
   const name = 'My mistakes';
-  const user = DataManager.currentUser;
   const cards = check.mistakes.filter((m) => m.wrong && m.right)
     .map((m) => ({ question: `Correct this: ${m.wrong}`, answer: m.right, note: m.why }));
   btn.disabled = true;
   try {
-    let deck = DataManager.filteredDecks.find((d) => d.name === name);
-    let added = 0;
-    if (!deck) {
-      deck = await DataManager.createDeck(name, user.learningLang, user.nativeLang, cards);
-      if (!deck) throw new Error('Couldn’t create the deck.');
-      added = cards.length;
-    } else {
-      const have = new Set(deck.cards.map((c) => `${c.question}\u0000${c.answer}`));
-      for (const c of cards) {
-        if (have.has(`${c.question}\u0000${c.answer}`)) continue;
-        if (await DataManager.addCardToDeck(deck.id, c.question, c.answer, c.note)) added++;
-      }
-    }
+    const added = await DataManager.addMistakes(cards);
     window.dispatchEvent(new Event('deckCreated'));
     toast(added ? `Added ${added} card${added === 1 ? '' : 's'} to “${name}”.` : `They’re already in “${name}”.`, 'success');
   } catch (e) {

@@ -51,10 +51,11 @@ export class DeckEditor {
       meaning.className = 'meta';
       meaning.textContent = card.question;
       pair.append(word, meaning);
-      if (card.note) {
+      for (const key of ['example', 'note']) {
+        if (!card[key]) continue;
         const note = document.createElement('span');
         note.className = 'card-note';
-        note.textContent = card.note;
+        note.textContent = card[key];
         pair.appendChild(note);
       }
       li.appendChild(pair);
@@ -121,13 +122,14 @@ export class DeckEditor {
     const res = await formDialog('Edit card', [
       { label: `${langName(deck.learningLang)} word`, value: card.answer },
       { label: `Meaning in ${langName(deck.nativeLang)}`, value: card.question },
-      { label: 'Note or example (optional)', value: card.note || '', required: false, placeholder: 'e.g. masculine · Mam kota = I have a cat' },
+      { label: 'Example sentence (optional)', value: card.example || '', required: false, placeholder: 'e.g. Mam kota. — I have a cat.' },
+      { label: 'Note (optional)', value: card.note || '', required: false, placeholder: 'e.g. masculine' },
     ]);
     if (!res) return;
-    const [newAnswer, newQuestion, newNote] = res;
+    const [newAnswer, newQuestion, newExample, newNote] = res;
     if (!newQuestion || !newAnswer) return toast('Both sides of the card need text.', 'error');
 
-    const ok = await DataManager.updateCard(deck.id, index, newQuestion, newAnswer, newNote);
+    const ok = await DataManager.updateCard(deck.id, index, newQuestion, newAnswer, newNote, newExample);
     if (!ok) toast('Couldn’t save your changes. Try again.', 'error');
     else DataManager.contributeTranslations([{ word: newAnswer, translation: newQuestion }], deck.learningLang, deck.nativeLang);
     this.render(DataManager.filteredDecks, this.currentDeckIndex);
@@ -243,11 +245,13 @@ export class DeckEditor {
 
     const normalizedCards = cards
       .map(card => {
-        const note = String(card.note || card.example || '').trim();
+        const note = String(card.note || '').trim();
+        const example = String(card.example || '').trim();
         return {
           question: String(card.question || card.text || card.front || '').trim(),
           answer: String(card.answer || card.translation || card.back || '').trim(),
           ...(note ? { note } : {}),
+          ...(example ? { example } : {}),
           stats: { correct: 0, incorrect: 0 },
         };
       })
@@ -282,6 +286,45 @@ export class DeckEditor {
     const swapped = deck.cards.map(c => ({ ...c, question: c.answer, answer: c.question }));
     if (await DataManager.setDeckCards(deck.id, swapped)) toast('Swapped both sides of every card.', 'success');
     else toast('Couldn’t save the swap. Try again.', 'error');
+    this.render(DataManager.filteredDecks, this.currentDeckIndex);
+  }
+
+  /**
+   * Example sentences for the cards that have none: copies a prompt for any AI chat,
+   * then reads the pasted reply ([{ "word", "example" }]) back onto the cards.
+   */
+  async addExamples(deck) {
+    if (!deck || deck.id === 'master-vocab') return;
+    const missing = deck.cards.filter((c) => !c.example).slice(0, 60); // ponytail: one batch of 60; press again for more
+    if (!missing.length) return toast('Every card in this deck already has an example sentence.', 'info');
+    const learning = langName(deck.learningLang); const native = langName(deck.nativeLang);
+    const prompt = `For each ${learning} word below, write one short, natural example sentence in ${learning} that a learner would really use, then its ${native} translation.
+Keep each sentence under 60 characters, everyday and at a beginner-to-intermediate level. Use the word in the form that fits the sentence.
+
+Reply with JSON only, no other text:
+[{ "word": "the word exactly as given", "example": "${learning} sentence — ${native} translation" }]
+
+Words:
+${missing.map((c) => `- ${c.answer} (${c.question})`).join('\n')}`;
+    try { await navigator.clipboard.writeText(prompt); } catch { /* shown below anyway */ }
+    const res = await formDialog('Add example sentences', [
+      { label: 'Paste the AI’s reply here', multiline: true, placeholder: '[{ "word": "…", "example": "…" }]' },
+    ], { confirmLabel: 'Add examples', message: `We copied a prompt for ${missing.length} card${missing.length === 1 ? '' : 's'} without an example. Paste it into any AI chat (ChatGPT, Claude, Gemini…), then paste its reply below.` });
+    if (!res) return;
+    let list;
+    try { list = JSON.parse(res[0].replace(/^\s*```(?:json)?\s*|\s*```\s*$/g, '')); } catch { list = null; }
+    if (!Array.isArray(list)) return toast('Couldn’t read that reply. Paste the whole answer, including the [ ] brackets.', 'error');
+    const byWord = new Map(list.filter((x) => x?.word && x?.example).map((x) => [String(x.word).trim().toLowerCase(), String(x.example).trim()]));
+    let added = 0;
+    const cards = deck.cards.map((c) => {
+      const ex = !c.example && byWord.get(String(c.answer).trim().toLowerCase());
+      if (!ex) return c;
+      added++;
+      return { ...c, example: ex };
+    });
+    if (!added) return toast('None of those examples matched the words in this deck.', 'error');
+    if (await DataManager.setDeckCards(deck.id, cards)) toast(`Added ${added} example sentence${added === 1 ? '' : 's'}.`, 'success');
+    else toast('Couldn’t save the examples. Try again.', 'error');
     this.render(DataManager.filteredDecks, this.currentDeckIndex);
   }
 }

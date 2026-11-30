@@ -8,6 +8,8 @@ import { mascot, loader } from './art.js';
 import { CASE_CHART } from './caseChart.js';
 import { nouns, fewFiles, chartTable } from './grammarGuide.js';
 import { completeChallenge } from './challenge.js';
+import { addMistakes } from './data.js';
+import { speakText, hasVoiceFor } from './tts.js';
 
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 const first = (cell) => String(cell || '').split('/')[0];
@@ -40,18 +42,18 @@ function openChart(caseIndex) {
 // ---------- Shared quiz ----------
 // A question: { before, after, base, answer, options, forms?, why, chart?: caseIndex, more?: [label, fn] }.
 // forms = every form of the word, so a typed answer that is another real form counts as wrong.
-function runQuiz(panel, makeQuestions, { typed }) {
+function runQuiz(panel, makeQuestions, { typed, kind = 'grammar' }) {
   let qs = []; let i = 0; let score = 0;
   const start = () => { qs = makeQuestions(); i = 0; score = 0; show(); };
 
   const show = () => {
     panel.replaceChildren();
     if (!qs.length) {
-      panel.appendChild(el('p', 'meta', 'Not enough words to make questions here. Try another deck or “All cases”.'));
+      panel.appendChild(el('p', 'meta', kind === 'listen' ? 'This deck needs at least 3 words for listening. Pick another deck.' : 'Not enough words to make questions here. Try another deck or “All cases”.'));
       return;
     }
     if (i >= qs.length) {
-      completeChallenge('grammar');
+      if (kind === 'grammar') completeChallenge('grammar');
       const good = score >= qs.length * 0.7;
       const art = el('div', 'gg-done-art');
       art.innerHTML = mascot(good ? 'cheer' : 'wave');
@@ -72,8 +74,23 @@ function runQuiz(panel, makeQuestions, { typed }) {
     panel.appendChild(top);
 
     const sentence = el('p', 'gg-sentence');
-    sentence.append(q.before, el('span', 'gg-gap', '____'), q.after);
-    if (q.base) sentence.appendChild(el('span', 'gg-base', ` (${q.base})`));
+    if (q.audio) {
+      // Listening: the word is heard, not shown, until it's answered.
+      const play = (rate) => speakText(q.audio, q.lang, rate);
+      const again = el('button', 'gg-play', '▶ Play'); again.type = 'button';
+      again.setAttribute('aria-label', 'Play the word again');
+      again.addEventListener('click', () => play(0.85));
+      const slow = el('button', 'ghost small', 'Slower'); slow.type = 'button';
+      slow.addEventListener('click', () => play(0.55));
+      const row = el('div', 'gg-listen');
+      row.append(again, slow);
+      panel.appendChild(row);
+      sentence.append('You heard: ', el('span', 'gg-gap', '____'));
+      setTimeout(() => play(0.85), 150);
+    } else {
+      sentence.append(q.before, el('span', 'gg-gap', '____'), q.after);
+      if (q.base) sentence.appendChild(el('span', 'gg-base', ` (${q.base})`));
+    }
     panel.appendChild(sentence);
     const fb = el('p', 'gg-feedback');
 
@@ -83,6 +100,13 @@ function runQuiz(panel, makeQuestions, { typed }) {
       sentence.querySelector('.gg-gap').textContent = q.answer;
       fb.className = `gg-feedback ${ok ? 'correct' : 'incorrect'}`;
       fb.textContent = `${result === 'correct' ? 'Correct! ' : result === 'almost' ? `Nearly — it’s ${q.answer} (mind the accents). ` : `It’s ${q.answer}. `}${q.why}${/[.?!]$/.test(q.why) ? '' : '.'}`;
+      // A wrong answer comes back in Review tomorrow, as a card in “My mistakes”.
+      if (!ok && !q.audio) {
+        const question = `${q.before}___${q.after}${q.base ? ` (${q.base})` : ''}`.replace(/\s+/g, ' ').trim();
+        addMistakes([{ question, answer: q.answer, note: q.why }])
+          .then((n) => { if (n) fb.appendChild(el('span', 'gg-saved', ' It’ll come back in your review tomorrow.')); })
+          .catch(() => {});
+      }
       const next = el('button', null, i + 1 < qs.length ? 'Next' : 'See score'); next.type = 'button';
       next.addEventListener('click', () => { i++; show(); });
       const row = el('div', 'gg-next');
@@ -96,7 +120,7 @@ function runQuiz(panel, makeQuestions, { typed }) {
       const form = el('form', 'gg-type');
       const input = el('input'); input.autocomplete = 'off'; input.spellcheck = false;
       input.setAttribute('autocapitalize', 'off');
-      input.setAttribute('aria-label', 'Your answer'); input.placeholder = 'Type the missing word';
+      input.setAttribute('aria-label', 'Your answer'); input.placeholder = q.audio ? 'Type what you hear' : 'Type the missing word';
       const check = el('button', null, 'Check'); check.type = 'submit';
       form.append(input, check);
       form.addEventListener('submit', (e) => {
@@ -345,11 +369,72 @@ function prepositionsGame(root, { typed }) {
   }), { typed });
 }
 
+// ---------- Aspect ----------
+// The real verb difficulty: robić or zrobić? Each sentence has a clear cue (codziennie, cały
+// wieczór, już, w końcu…). [sentence, the pair, right form, the other aspect's form, why]
+const ASPECT = [
+  ['Codziennie ___ obiad.', 'gotować / ugotować', 'gotuję', 'ugotuję', 'codziennie = a habit, so imperfective'],
+  ['Wczoraj ___ obiad i poszłam na spacer.', 'gotować / ugotować', 'ugotowałam', 'gotowałam', 'one finished action, then the next one: perfective'],
+  ['Kiedy zadzwonił telefon, ___ książkę.', 'czytać / przeczytać', 'czytałem', 'przeczytałem', 'an action in progress when something happened: imperfective'],
+  ['Wczoraj ___ całą książkę.', 'czytać / przeczytać', 'przeczytałem', 'czytałem', 'całą: finished, with a result. Perfective'],
+  ['Cały wieczór ___ telewizję.', 'oglądać / obejrzeć', 'oglądaliśmy', 'obejrzeliśmy', 'cały wieczór = how long it went on: imperfective'],
+  ['Jutro ___ ten film do końca.', 'oglądać / obejrzeć', 'obejrzę', 'będę oglądać', 'one complete action in the future: perfective future'],
+  ['Często ___ do mamy.', 'dzwonić / zadzwonić', 'dzwonię', 'zadzwonię', 'często = again and again: imperfective'],
+  ['Obiecuję, że jutro ___ do mamy.', 'dzwonić / zadzwonić', 'zadzwonię', 'będę dzwonić', 'one call you promise to make: perfective future'],
+  ['Zawsze ___ kawę z mlekiem.', 'pić / wypić', 'piję', 'wypiję', 'zawsze = a habit: imperfective'],
+  ['___ kawę i wyszedłem z domu.', 'pić / wypić', 'Wypiłem', 'Piłem', 'finished, then the next action: perfective'],
+  ['Kiedy byłem dzieckiem, często ___ w piłkę.', 'grać / zagrać', 'grałem', 'zagrałem', 'something you used to do: imperfective'],
+  ['Już ___ zadanie domowe. Mogę wyjść?', 'robić / zrobić', 'zrobiłem', 'robiłem', 'już + the result matters now: perfective'],
+  ['Długo ___ to zadanie.', 'robić / zrobić', 'robiłem', 'zrobiłem', 'długo = how long it took: imperfective'],
+  ['Codziennie ___ chleb w tym sklepie.', 'kupować / kupić', 'kupuję', 'kupię', 'codziennie = a habit: imperfective'],
+  ['Wczoraj ___ nowy telefon.', 'kupować / kupić', 'kupiłam', 'kupowałam', 'one purchase, done: perfective'],
+  ['Zwykle ___ o siódmej.', 'wstawać / wstać', 'wstaję', 'wstanę', 'zwykle = usually: imperfective'],
+  ['Jutro ___ o piątej, bo mam samolot.', 'wstawać / wstać', 'wstanę', 'będę wstawać', 'one moment in the future: perfective future'],
+  ['Kiedy ___ do domu, zadzwoń do mnie.', 'wracać / wrócić', 'wrócisz', 'będziesz wracać', 'once you have got home: perfective future'],
+  ['Proszę, ___ okno, jest gorąco.', 'otwierać / otworzyć', 'otwórz', 'otwieraj', 'asking for one action: perfective imperative'],
+  ['Nie ___ okna, jest zimno!', 'otwierać / otworzyć', 'otwieraj', 'otwórz', 'don’t do it: negative commands are usually imperfective'],
+  ['Ona ___ list już dwie godziny.', 'pisać / napisać', 'pisze', 'napisze', 'still going on now: imperfective (perfective verbs have no present)'],
+  ['Jak tylko ___ list, wyślę go.', 'pisać / napisać', 'napiszę', 'będę pisać', 'as soon as it’s finished: perfective future'],
+  ['W końcu ___ ten problem!', 'rozwiązywać / rozwiązać', 'rozwiązałem', 'rozwiązywałem', 'w końcu = finally done: perfective'],
+  ['Zwykle ___ śniadanie o ósmej.', 'jeść / zjeść', 'jem', 'zjem', 'zwykle = a habit: imperfective'],
+  ['Szybko ___ śniadanie i pobiegłem do pracy.', 'jeść / zjeść', 'zjadłem', 'jadłem', 'finished, then the next action: perfective'],
+];
+
+function aspectGame(root, { typed }) {
+  const panel = el('div', 'panel quiz gg-quiz');
+  root.append(el('p', 'meta', 'Imperfective = ongoing, repeated or how long. Perfective = one finished action with a result.'), panel);
+  runQuiz(panel, () => shuffleArray(ASPECT).slice(0, 10).map(([s, base, answer, other, why]) => {
+    const [before, after] = s.split('___');
+    return { before, after, base, answer, options: shuffleArray([answer, other]), forms: [answer, other], why };
+  }), { typed });
+}
+
+// ---------- Listen ----------
+// Hear a word from the deck, then pick or type it: reading a word and catching it by ear are
+// different skills, and listening is the one learners usually lack.
+function listenGame(root, { deck, typed, learningLang }) {
+  const word = (c) => String(c.answer || '').split(/\s+\/\s+/)[0].trim();
+  const pool = (deck.cards || []).filter((c) => word(c) && word(c).length <= 40);
+  const panel = el('div', 'panel quiz gg-quiz');
+  const voice = !window.speechSynthesis?.getVoices().length || hasVoiceFor(learningLang);
+  root.append(el('p', 'meta', voice
+    ? `Words from “${deck.name}”. Press Play as often as you like.`
+    : 'Your device has no voice for this language, so there’s nothing to hear. Add one in your system’s speech settings.'), panel);
+  const words = [...new Set(pool.map(word))];
+  runQuiz(panel, () => shuffleArray(pool).slice(0, 10).map((c) => {
+    const answer = word(c);
+    const options = optionsFor(answer, words);
+    return options && { audio: answer, lang: learningLang, answer, options, forms: words, why: `${answer} means “${c.question}”` };
+  }).filter(Boolean), { typed, kind: 'listen' });
+}
+
 // ---------- Page ----------
 const GAMES = {
   cases: ['Cases', 'Put the noun in the right case.', casesGame],
   verbs: ['Verbs', 'The right form for the person and the tense.', verbsGame],
   prepositions: ['Prepositions', 'Pick the preposition that fits the sentence.', prepositionsGame],
+  aspect: ['Aspect', 'Robić or zrobić? Pick the form that fits.', aspectGame],
+  listen: ['Listen', 'Hear the word, then pick or type it.', listenGame],
 };
 
 let token = 0;
@@ -358,7 +443,7 @@ export async function renderPractice(kind, { learningLang, deck }) {
   const root = document.getElementById('practiceContainer');
   if (!root) return;
   const t = ++token;
-  if (learningLang && learningLang !== 'pl') {
+  if (learningLang && learningLang !== 'pl' && kind !== 'listen') {
     root.replaceChildren(el('h2', null, 'Grammar practice'), el('p', 'meta', 'Grammar practice is for Polish for now.'));
     return;
   }
@@ -382,7 +467,7 @@ export async function renderPractice(kind, { learningLang, deck }) {
 
   root.innerHTML = loader('Loading…');
   const body = el('div', 'gg-practice');
-  await game(body, { deck, typed, controls });
+  await game(body, { deck, typed, controls, learningLang });
   if (t !== token) return; // switched game while loading
   root.replaceChildren(head, body);
 }

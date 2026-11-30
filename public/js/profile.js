@@ -2,7 +2,7 @@
 // Shared by the main app and the Review page: profile data, daily activity
 // (for streaks, the daily goal and the heatmap) and learning stats.
 
-import { isDue } from './utils.js';
+import { isDue, isKnown } from './utils.js';
 
 const authHeaders = () => ({ Authorization: `Bearer ${localStorage.getItem('token')}` });
 
@@ -96,7 +96,8 @@ export function deckStats(decks) {
   cards.forEach((c) => { right += c.stats?.correct || 0; missed += c.stats?.incorrect || 0; });
   return {
     total: cards.length,
-    learned: cards.filter((c) => c.srs?.reps > 0).length,
+    learned: cards.filter(isKnown).length,
+    started: cards.filter((c) => c.srs?.reps > 0).length,
     mastered: cards.filter((c) => c.srs?.interval >= 21).length, // remembered 3+ weeks out
     due: cards.filter((c) => isDue(c)).length,
     accuracy: right + missed ? Math.round((right / (right + missed)) * 100) : null,

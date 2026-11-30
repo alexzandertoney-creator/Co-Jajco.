@@ -77,11 +77,13 @@
       <button data-mode="learn">Learn</button>
       <button data-mode="test">Test</button>
       <button data-mode="match">Match</button>
+      <button data-mode="listen">Listen</button>
     </div>
     <div class="study-group segmented" data-kind="grammar" role="group" aria-label="Grammar exercises">
       <button data-mode="cases">Cases</button>
       <button data-mode="verbs">Verbs</button>
       <button data-mode="prepositions">Prepositions</button>
+      <button data-mode="aspect">Aspect</button>
     </div>
   </nav>
 
@@ -112,14 +114,13 @@
       </div>
     </div>
 
-    <div class="daily-challenge" id="dailyChallenge">
-      <span class="challenge-mark" aria-hidden="true"></span>
-      <div class="challenge-body">
-        <p class="field-note-label">Today’s challenge</p>
-        <p id="challengeText" class="challenge-text"></p>
+    <section class="today-plan" id="todayPlan" aria-labelledby="todayTitle">
+      <div class="today-head">
+        <p class="field-note-label" id="todayTitle">Today’s plan</p>
+        <span id="todayCount" class="meta"></span>
       </div>
-      <a id="challengeGo" class="button-link small" href="/notes">Start</a>
-    </div>
+      <ol id="todaySteps" class="today-steps"></ol>
+    </section>
 
     <div class="home-row">
       <section class="trail-card" aria-labelledby="trailTitle">
@@ -138,7 +139,7 @@
         </div>
         <ol class="trail" id="trail" aria-label="The last 7 days"></ol>
         <dl class="mini-stats">
-          <div><dt>Words learned</dt><dd id="statLearned">0</dd></div>
+          <div><dt>Words known</dt><dd id="statLearned">0</dd></div>
           <div><dt>Mastered</dt><dd id="statMastered">0</dd></div>
           <div><dt>Accuracy</dt><dd id="statAccuracy">–</dd></div>
         </dl>
@@ -149,6 +150,7 @@
         <p class="wotd-word" id="wotdWord"></p>
         <p class="wotd-meaning" id="wotdMeaning"></p>
         <p class="card-note" id="wotdNote" hidden></p>
+        <p class="card-example" id="wotdExample" hidden></p>
         <button id="wotdSpeak" class="speak" type="button" aria-label="Listen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></button>
       </aside>
     </div>
@@ -189,7 +191,7 @@
           <dl class="ranger-stats">
             <div><dt>Day streak</dt><dd id="pStreak">0</dd></div>
             <div><dt>Best streak</dt><dd id="pBest">0</dd></div>
-            <div><dt>Words learned</dt><dd id="pLearned">0</dd></div>
+            <div><dt>Words known</dt><dd id="pLearned">0</dd></div>
             <div><dt>Mastered</dt><dd id="pMastered">0</dd></div>
             <div><dt>Accuracy</dt><dd id="pAccuracy">–</dd></div>
           </dl>
@@ -290,6 +292,7 @@
       <div class="card-back">
         <p id="answer"></p>
         <p id="answerNote" class="card-note" hidden></p>
+        <p id="answerExample" class="card-example" hidden></p>
         <button id="speakBackBtn" class="speak" title="Listen" aria-label="Listen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></button>
       </div>
     </div>
@@ -402,6 +405,7 @@
       <h2>Edit cards</h2>
       <div class="actions">
         <button id="renameDeckBtn" class="ghost" type="button">Rename</button>
+        <button id="addExamplesBtn" class="ghost" type="button">Add example sentences</button>
         <button id="swapAllSidesBtn" class="ghost" type="button">Swap sides of all cards</button>
         <button id="publishDeckBtn" class="ghost">Publish to library</button>
       </div>

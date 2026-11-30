@@ -20,7 +20,7 @@
       "dest": "public/recommended.html"
     },
     {
-      "src": "/(study|study/learn|study/test|study/match|study/cases|study/verbs|study/prepositions|decks|stories|grammar|notes|library|profile)/?",
+      "src": "/(study|study/learn|study/test|study/match|study/cases|study/verbs|study/prepositions|study/aspect|study/listen|decks|stories|grammar|notes|library|profile)/?",
       "dest": "public/index.html"
     },
     {

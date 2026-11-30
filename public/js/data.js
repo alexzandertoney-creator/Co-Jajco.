@@ -1,6 +1,6 @@
 // ============ DATA MANAGEMENT ============
 
-import { buildMasterVocab, scheduleCard, looksReversed } from './utils.js';
+import { buildMasterVocab, scheduleCard, looksReversed, MISTAKES_DECK } from './utils.js';
 import { langName } from './constants.js';
 
 // Global state
@@ -393,7 +393,7 @@ export async function deleteCardFromDeck(deckId, cardIndex) {
 /**
  * Update card in deck (async)
  */
-export async function updateCard(deckId, cardIndex, question, answer, note) {
+export async function updateCard(deckId, cardIndex, question, answer, note, example) {
   const token = localStorage.getItem('token');
   
   if (!token) {
@@ -418,9 +418,10 @@ export async function updateCard(deckId, cardIndex, question, answer, note) {
     // Update local deck first
     deck.cards[cardIndex].question = question;
     deck.cards[cardIndex].answer = answer;
-    if (note !== undefined) {
-      if (note) deck.cards[cardIndex].note = note;
-      else delete deck.cards[cardIndex].note;
+    for (const [key, value] of [['note', note], ['example', example]]) {
+      if (value === undefined) continue;
+      if (value) deck.cards[cardIndex][key] = value;
+      else delete deck.cards[cardIndex][key];
     }
 
     // Update on server
@@ -570,6 +571,31 @@ function syncCards(deck, serverCards) {
     else deck.cards[i] = c;
   });
   deck.cards.length = serverCards.length;
+}
+
+/**
+ * Adds cards to the "My mistakes" deck (made on first use), skipping ones already there.
+ * They come back in Review tomorrow, like any card you got wrong. Returns how many were added.
+ * Saves run one after another, so two quick mistakes don't overwrite each other.
+ */
+let mistakesChain = Promise.resolve();
+export function addMistakes(cards) {
+  const run = mistakesChain.then(async () => {
+    const tomorrow = new Date(); tomorrow.setHours(4, 0, 0, 0); tomorrow.setDate(tomorrow.getDate() + 1);
+    const fresh = cards.map((c) => ({ ...c, stats: { correct: 0, incorrect: 1 }, srs: { reps: 0, interval: 0, ease: 2.5, due: tomorrow.getTime() } }));
+    let deck = filteredDecks.find((d) => d.name === MISTAKES_DECK);
+    if (!deck) {
+      deck = await createDeck(MISTAKES_DECK, currentUser.learningLang, currentUser.nativeLang, fresh);
+      if (!deck) throw new Error('Couldn’t create the “My mistakes” deck.');
+      return fresh.length;
+    }
+    const have = new Set(deck.cards.map((c) => `${c.question}\u0000${c.answer}`));
+    const add = fresh.filter((c) => !have.has(`${c.question}\u0000${c.answer}`));
+    if (add.length && !(await setDeckCards(deck.id, [...deck.cards, ...add]))) throw new Error('Couldn’t save to “My mistakes”.');
+    return add.length;
+  });
+  mistakesChain = run.catch(() => {});
+  return run;
 }
 
 /**

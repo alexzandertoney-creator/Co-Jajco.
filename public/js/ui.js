@@ -91,7 +91,7 @@ export const promptOutput = document.getElementById('promptOutput');
 /**
  * Render mode - show/hide containers
  */
-const PRACTICE_MODES = [MODES.CASES_PRACTICE, MODES.VERBS_PRACTICE, MODES.PREPOSITIONS_PRACTICE];
+const PRACTICE_MODES = [MODES.CASES_PRACTICE, MODES.VERBS_PRACTICE, MODES.PREPOSITIONS_PRACTICE, MODES.ASPECT_PRACTICE, MODES.LISTEN];
 
 export function renderMode(mode) {
   document.querySelectorAll('.mode-container').forEach(c => c.style.display = 'none');
@@ -118,11 +118,11 @@ export function renderMode(mode) {
   const group = ['flashcards', 'learn', 'test', 'match', ...PRACTICE_MODES].includes(mode) ? 'study' : mode;
   document.body.dataset.group = group;
   // Grammar games don't need cards, so they still work for someone with no decks yet.
-  document.body.toggleAttribute('data-practice', PRACTICE_MODES.includes(mode));
+  document.body.toggleAttribute('data-practice', PRACTICE_MODES.includes(mode) && mode !== MODES.LISTEN);
   // The preposition game doesn't use a deck, so the deck picker would only confuse.
-  document.body.toggleAttribute('data-no-deck', mode === MODES.PREPOSITIONS_PRACTICE);
+  document.body.toggleAttribute('data-no-deck', mode === MODES.PREPOSITIONS_PRACTICE || mode === MODES.ASPECT_PRACTICE);
   if (group === 'study') {
-    const kind = PRACTICE_MODES.includes(mode) ? 'grammar' : 'words';
+    const kind = PRACTICE_MODES.includes(mode) && mode !== MODES.LISTEN ? 'grammar' : 'words';
     document.querySelectorAll('.study-kind button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.kind === kind)));
     try { localStorage.setItem(`lastStudy-${kind}`, mode); } catch { /* storage blocked */ }
   }

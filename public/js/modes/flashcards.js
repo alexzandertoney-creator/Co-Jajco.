@@ -4,6 +4,7 @@ import { shuffleArray } from '../utils.js';
 import { autoSpeakCard, speakText } from '../tts.js';
 import { card, questionEl, answerEl } from '../ui.js';
 import { showCardGrammar, grammarFor } from '../grammar.js';
+import { showExample } from '../examples.js';
 
 export class FlashcardsMode {
   constructor() {
@@ -44,6 +45,7 @@ export class FlashcardsMode {
         answerEl.textContent = currentCard.question;
       }
       showNote(currentCard);
+      showExample(document.getElementById('answerExample'), currentCard, learningLang);
       showCardGrammar(card, currentCard, this.frontIsQuestion, learningLang);
 
       requestAnimationFrame(() => {

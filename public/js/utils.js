@@ -20,7 +20,7 @@ export function buildMasterVocab(decks, learningLang, nativeLang) {
   const words = [];
 
   decks
-    .filter(d => d.learningLang === learningLang && d.nativeLang === nativeLang)
+    .filter(d => d.learningLang === learningLang && d.nativeLang === nativeLang && d.name !== MISTAKES_DECK)
     .forEach(deck => {
       deck.cards.forEach(card => {
         const key = `${card.question}|${card.answer}`;
@@ -158,6 +158,8 @@ export function scheduleCard(card, correct, now = Date.now()) {
 // Never-studied cards are "new", not due; the review queue mixes in a few per day.
 export const isDue = (card, now = Date.now()) => !!card.srs && card.srs.due <= now;
 export const isNew = (card) => !card.srs;
+// Known = recalled correctly on a later day, not just seen once (interval 3+ days after the second right answer).
+export const isKnown = (card) => (card.srs?.interval || 0) >= 3;
 
 // Every pair the app supports has English on one side, and Polish, Spanish, French and
 // Italian all use accented letters. So the side with the accents is the language being
@@ -165,7 +167,9 @@ export const isNew = (card) => !card.srs;
 // whose accents sit mostly on the wrong side was saved with its sides swapped.
 // ponytail: accent count, not a language detector; deck-level so unaccented words ride along.
 const ACCENTED = /[ąćęłńóśźżáéíóúñüàèìòùâêîôûçëïœ]/i;
+export const MISTAKES_DECK = 'My mistakes'; // sentences with a gap, not word pairs
 export function looksReversed(deck) {
+  if (deck?.name === MISTAKES_DECK) return false;
   let q = 0, a = 0;
   for (const c of deck?.cards || []) {
     if (ACCENTED.test(c.question)) q++;

@@ -2,10 +2,11 @@
 
 import { getProfile, todayCount, streak, bestStreak, deckStats, displayName, dayKey, saveProfile, achievements } from './profile.js';
 import { langName } from './constants.js';
-import { isDue } from './utils.js';
+import { isDue, isKnown } from './utils.js';
 import { speakText } from './tts.js';
+import { showExample } from './examples.js';
 import { mascot, patch } from './art.js';
-import { todayChallenge } from './challenge.js';
+import { todayPlan } from './challenge.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -59,7 +60,7 @@ export function renderHome(ctx) {
   cont.classList.toggle('primary-on-dark', !stats.due);
   cont.onclick = () => (own.length ? ctx.onStudy(lastDeckId(own)) : (window.location.href = '/library/starter'));
 
-  renderChallenge();
+  renderPlan(stats, profile, own.length);
   renderTrail(profile);
   $('statLearned').textContent = stats.learned;
   $('statMastered').textContent = stats.mastered;
@@ -68,14 +69,35 @@ export function renderHome(ctx) {
   renderNotebooks(own, ctx);
 }
 
-function renderChallenge() {
-  const c = todayChallenge();
-  $('dailyChallenge').classList.toggle('done', c.done);
-  $('challengeText').textContent = c.done ? `Done: ${c.text.charAt(0).toLowerCase()}${c.text.slice(1)}` : c.text;
-  const go = $('challengeGo');
-  go.hidden = c.done;
-  go.textContent = c.label;
-  go.href = c.go;
+// Today's plan: four small steps, ticked off as they're done. Only the next step gets a button,
+// so there's always exactly one obvious thing to do.
+function renderPlan(stats, profile, deckCount) {
+  $('todayPlan').hidden = !deckCount;
+  if (!deckCount) return;
+  const steps = todayPlan({ due: stats.due, done: todayCount(), goal: profile.dailyGoal || 20 });
+  const finished = steps.filter((s) => s.done).length;
+  $('todayCount').textContent = finished === steps.length ? 'All done for today!' : `${finished} of ${steps.length} done`;
+  const next = steps.find((s) => !s.done);
+  $('todaySteps').replaceChildren(...steps.map((s) => {
+    const li = document.createElement('li');
+    li.className = `today-step${s.done ? ' done' : ''}${s === next ? ' next' : ''}`;
+    const mark = document.createElement('span');
+    mark.className = 'challenge-mark';
+    mark.setAttribute('aria-hidden', 'true');
+    const text = document.createElement('span');
+    text.className = 'today-text';
+    text.textContent = s.text;
+    li.append(mark, text);
+    if (s.done) li.setAttribute('aria-label', `Done: ${s.text}`);
+    if (s === next) {
+      const go = document.createElement('a');
+      go.className = 'button-link small';
+      go.href = s.go;
+      go.textContent = s.label;
+      li.appendChild(go);
+    }
+    return li;
+  }));
 }
 
 // The streak as a trail: the last 7 days as markers, today at the end.
@@ -126,6 +148,7 @@ function renderWordOfDay(decks, user) {
   $('wotdMeaning').textContent = card.question;
   $('wotdNote').textContent = card.note || '';
   $('wotdNote').hidden = !card.note;
+  showExample($('wotdExample'), card, user?.learningLang);
   $('wotdSpeak').onclick = () => speakText(card.answer, user?.learningLang);
 }
 
@@ -143,14 +166,17 @@ function renderNotebooks(decks, ctx) {
   grid.replaceChildren();
   decks.forEach((deck, i) => {
     const cards = deck.cards || [];
-    const learned = cards.filter((c) => c.srs?.reps > 0).length;
+    // Known = remembered on a later day; started = answered right at least once. The bar shows both.
+    const known = cards.filter(isKnown).length;
+    const started = cards.filter((c) => c.srs?.reps > 0).length;
     const due = cards.filter((c) => isDue(c)).length;
-    const pct = cards.length ? Math.round((learned / cards.length) * 100) : 0;
+    const pct = cards.length ? Math.round((known / cards.length) * 100) : 0;
+    const startedPct = cards.length ? Math.round((started / cards.length) * 100) : 0;
 
     const book = document.createElement('button');
     book.type = 'button';
     book.className = `notebook cover-${i % 5}`;
-    book.setAttribute('aria-label', `${deck.name}: ${plural(cards.length, 'card')}, ${pct}% learned${due ? `, ${due} due` : ''}. Study this deck.`);
+    book.setAttribute('aria-label', `${deck.name}: ${plural(cards.length, 'card')}, ${pct}% known${due ? `, ${due} due` : ''}. Study this deck.`);
 
     const label = document.createElement('span');
     label.className = 'notebook-label';
@@ -164,11 +190,15 @@ function renderNotebooks(decks, ctx) {
     foot.className = 'notebook-foot';
     const bar = document.createElement('span');
     bar.className = 'notebook-bar';
+    const startedFill = document.createElement('span');
+    startedFill.className = 'started';
+    startedFill.style.width = `${startedPct}%`;
     const fill = document.createElement('span');
     fill.style.width = `${pct}%`;
-    bar.appendChild(fill);
+    bar.append(startedFill, fill);
     const pctText = document.createElement('span');
-    pctText.textContent = cards.length ? `${pct}% learned` : 'No cards yet';
+    pctText.textContent = cards.length ? `${pct}% known` : 'No cards yet';
+    pctText.title = 'Known: remembered on a later day. The lighter part: words you’ve started.';
     foot.append(bar, pctText);
 
     book.append(label, foot);

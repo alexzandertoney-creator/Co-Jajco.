@@ -76,6 +76,7 @@
       <div class="card-back">
         <p id="answer"></p>
         <p id="answerNote" class="card-note" hidden></p>
+        <p id="answerExample" class="card-example" hidden></p>
         <button id="speakBackBtn" class="speak" title="Listen" aria-label="Listen">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>
         </button>
@@ -85,6 +86,11 @@
       <button id="incorrectBtn" class="danger">Not yet</button>
       <button id="correctBtn" class="success">I knew it</button>
     </div>
+    <form id="typeAnswer" class="type-answer" hidden>
+      <input id="typedAnswer" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Your answer" placeholder="Type the word" />
+      <button id="typedCheck" type="submit">Check</button>
+    </form>
+    <p id="typedFeedback" class="typed-feedback" aria-live="polite" hidden></p>
 
     <div class="card-nav">
       <button id="prev" class="ghost round" aria-label="Previous card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
@@ -98,6 +104,13 @@
     <div class="options-row">
       <input type="checkbox" id="studyModeToggle" checked disabled hidden>
       <button id="swapSides" class="ghost small">Swap sides</button>
+      <label class="inline-select">
+        <span>Answer by</span>
+        <select id="answerMode">
+          <option value="flip">Flipping the card</option>
+          <option value="type">Typing it</option>
+        </select>
+      </label>
       <label class="inline-select">
         <span>Read aloud</span>
         <select id="speakMode">

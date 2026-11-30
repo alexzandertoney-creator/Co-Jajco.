@@ -38,6 +38,8 @@ export const MODES = {
   CASES_PRACTICE: 'cases',
   VERBS_PRACTICE: 'verbs',
   PREPOSITIONS_PRACTICE: 'prepositions',
+  ASPECT_PRACTICE: 'aspect',
+  LISTEN: 'listen',
   DECK_EDITOR: 'deckEditor',
   STORY_ANALYZER: 'storyAnalyzer',
   PUBLIC_LIBRARY: 'publicLibrary',

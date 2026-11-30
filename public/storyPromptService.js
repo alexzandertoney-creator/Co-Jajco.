@@ -130,17 +130,18 @@ Card count: ${cardCount}
 
 Create a JSON array of flashcards using this structure:
 [
-  { "question": "A word or short phrase in ${nativeLang}", "answer": "The translation in ${learningLang}", "note": "Optional: grammatical gender, a key form, or a short example sentence in ${learningLang} with its translation" }
+  { "question": "A word or short phrase in ${nativeLang}", "answer": "The translation in ${learningLang}", "example": "A short, natural sentence in ${learningLang} using the word — its translation in ${nativeLang}", "note": "Optional: grammatical gender or a key form" }
 ]
 
 Requirements:
 - Generate exactly ${cardCount} flashcards
 - Use practical vocabulary appropriate for the learner's level
 - Keep questions in ${nativeLang} and answers in ${learningLang}
-- Do not include explanations, examples, or markdown
+- Give every card one example sentence: everyday, at the learner's level, under 60 characters before the dash
+- Do not include explanations or markdown
 - Return valid JSON only
 - Do not wrap the JSON in text or code fences
-- Use only the fields question, answer and (optionally) note for each card
+- Use only the fields question, answer, example and (optionally) note for each card
 - Keep each note under 80 characters
 
 If the topic is blank, choose practical everyday vocabulary.
